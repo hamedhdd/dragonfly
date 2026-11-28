@@ -3666,7 +3666,7 @@ static class Tests
     public static void FolderExportFrontmatterBytes()
     {
         var got = FolderExportFormat.Frontmatter(FolderSession(), FolderZone());
-        var expected = FolderFixture("frontmatter.md");
+        var expected = FolderFixture("frontmatter.md").Replace("\r\n", "\n");
         Equal(expected, got, "frontmatter bytes");
         Check(!got.Contains('\r'), "\\n line ends on Windows too");
     }
