@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit tests for Dragonfly.Core as a plain console runner (zero NuGet dependencies). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Dragonfly.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../../Resources/en.lproj/Localizable.strings*" LinkBase="Resources/en.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Resources/fa.lproj/Localizable.strings*" LinkBase="Resources/fa.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Resources/fr.lproj/Localizable.strings*" LinkBase="Resources/fr.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Dragonfly/Strings/en.lproj/Windows.strings" LinkBase="Resources/en.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Dragonfly/Strings/fa.lproj/Windows.strings" LinkBase="Resources/fa.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Dragonfly/Strings/fr.lproj/Windows.strings" LinkBase="Resources/fr.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/Dragonfly.Core/Dragonfly.Core.csproj" />
+  </ItemGroup>
+</Project>

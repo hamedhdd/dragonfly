@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dragonfly-cli: runs the listening pipeline from a WAV file and inspects records. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>dragonfly-cli</AssemblyName>
+    <RootNamespace>Dragonfly.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../../Resources/en.lproj/Localizable.strings*" LinkBase="Resources/en.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Resources/fa.lproj/Localizable.strings*" LinkBase="Resources/fa.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../Resources/fr.lproj/Localizable.strings*" LinkBase="Resources/fr.lproj" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Dragonfly.Core/Dragonfly.Core.csproj" />
+  </ItemGroup>
+</Project>

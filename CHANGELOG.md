@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to **Dragonfly** are documented in this file following [Keep a Changelog](https://keepachangelog.com/) conventions.
+
+## [1.10.1] — 2026-11-28
+
+### Added
+- **Standalone GitHub Repository, Website & Windows Release**:
+  - Published standalone repository `https://github.com/hamedhdd/dragonfly`, updated project website to `https://silversky.ir/dragonfly`, added clickable **Website** link in **Settings › About**, and published GitHub Release `v1.10.1` (`Dragonfly-1.10.1-Windows-x64.exe`, `Dragonfly-1.10.1-Windows-x64.zip`, `checksums.txt`).
+- **ParsPack AI Studio Built-In Provider (`AIProvider.ParsPack`)**:
+  - Added **ParsPack AI Studio** (`parspack`, `https://ai.parspack.com/v1/`, portal `https://docs.parspack.com/ai-studio/api-keys/`) to `AIProvider.All`, Onboarding Step 0, and **Settings › AI Service**, accepting any non-empty API key prefix.
+  - Updated `AIProvider.Catalog` so OpenAI-compatible `/v1/models` responses that omit `input_modalities` populate both Text and Hear model dropdowns dynamically (prioritizing audio-capable model names), and updated `AIClient.Recommended` to fall back to live catalog model IDs when a restricted API key does not include the default model.
+- **Vertex AI Express Mode (`AQ.…` Key Routing) & Accurate HTTP 403 Diagnostics**:
+  - Added automatic Vertex AI Express Mode routing in `AIClient` (`IsVertexExpress`, `GeminiNativeBody`, `FromGeminiNative`) so Google Cloud `AQ.…` keys under Google Gemini call `https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent` using the `x-goog-api-key` header (supporting chat, JSON mode, inline `audio/wav` hearing, and TTS).
+  - Added `AIClient.ClassifyForbidden` plus `AICheck.Reason.Blocked` and `AICheck.Reason.ApiDisabled`: non-JSON HTML 403 geo-blocks or `"User location is not supported"` responses are now classified at `StepId.Reach` (`Reason.Blocked`, triggering proxy probing, auto-recheck on VPN/proxy change, and actionable guidance) instead of falsely reporting a valid key as invalid; Google Cloud `SERVICE_DISABLED` 403 responses are classified as `Reason.ApiDisabled` with a direct link to Google Cloud Console.
+- **Full Dragonfly Rebrand & Custom Geometric Icon**:
+  - Generated a new stylized faceted coral-orange (`#E8552B`) to teal-cyan (`#14B8A6`) dragonfly emblem on a deep slate (`#15171C`) rounded-square tile, exported to `docs/icon.png` (512×512 PNG) and `windows/src/Dragonfly/Assets/dragonfly.ico` (multi-size 16–256px ICO).
+  - Renamed all Windows projects, assemblies, namespaces, executables, installers, shortcuts, registry keys, AppData folders, debug pipes (`\\.\pipe\dragonfly-dev`), environment variables (`DRAGONFLY_*`), Markdown export frontmatter (`dragonfly: 1`), and share headers (`X-Dragonfly-*`) to **Dragonfly** (`Dragonfly.Core`, `Dragonfly`, `Dragonfly.Cli`, `Dragonfly.Tests`, `dragonflyctl.ps1`).
+- **Trilingual English, Persian (`فارسی`, `fa`) & French (`Français`, `fr`) Support**:
+  - Added Persian (`fa`) and promoted `en`, `fa`, `fr` to the top of source and target language menus in `Support.cs`.
+  - Added Persian/Arabic script validation (`InScript`, `WrittenIn`), Persian question mark (`؟`) sentence splitting (`ListenEngine.Continues`), and Persian/French no-speech & filler filtering (`Translator.cs`, `Speak.cs`).
+  - Added automatic per-line **RTL (`FlowDirection.RightToLeft`)** rendering in `Ui.Text` and `FixViews.LineText`/`Editor` with `Vazirmatn` font fallback in `Palette.Font`.
+  - Added Persian (`fa.lproj`) and French (`fr.lproj`) UI localizations selectable in **Settings › Language › App language**.
+- **Google Gemini 3 Direct AI Provider (`AIProvider.Gemini`, Default & Recommended)**:
+  - Connects directly to `https://generativelanguage.googleapis.com/v1beta/openai/` using active multimodal Gemini 3 models (`gemini-3.5-flash-lite` default, `gemini-3.8-flash`, `gemini-3.1-flash-lite`) with Gemini 3-compatible `reasoning_effort` (`"minimal"` for `flash-lite`, `"low"` for `gemini-3.8-flash`) and transparent migration from deprecated `gemini-2.5-*` models.
+  - Accepts all Google Gemini key formats (`AQ.…` auth keys and legacy `AIza…` keys), detects both in `AICheck.Owner` for one-click service switching, and strips Google's `models/` catalog prefix.
+- **Zero-API-Key Offline Mode (`AIProvider.Offline`)**:
+  - Added local OpenAI-compatible HTTP bridge (`windows/tools/offline_server.py` on `127.0.0.1:18421/v1/`) powered by `faster-whisper` (`CTranslate2` `int8` CPU + Silero VAD, direct `wave` + `numpy` WAV decoding bypassing PyAV 16+) with Google GTX -> Lingva translation fallback and offline extractive `MeetingNotes` JSON.
+  - Added `OfflineServerHost` in `OfflineBridge.cs` to auto-start and cleanly stop the local bridge when Offline mode is active.
+- **Studio & Upgraded 100% Offline Neural TTS (`Gemini 3.8 TTS` + `Kokoro-82M ONNX` + Multi-Voice Persian Piper)**:
+  - Enabled native **Google Gemini 3.8 Studio TTS** (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` via `POST /v1beta/models/{model}:generateContent` with `responseModalities: ["AUDIO"]` and `x-goog-api-key`) offering `Kore`, `Aoede`, `Charon`, and `Puck` natively in English, Persian, and French.
+  - Added `IOfflineVoiceCatalog` (`Speak.cs`) and upgraded `windows/tools/piper_worker.py` + `OfflineBridge.cs` to serve **Kokoro-82M ONNX** (`af_heart`, `am_michael`, `bf_emma`, `bm_george`, `ff_siwis` at 24 kHz for EN/FR) alongside multiple Persian Piper voices (`fa_IR-mana-medium`, `fa_IR-ganji-medium`, `fa_IR-amir-medium`) selectable directly in **Settings › Interpreting**, with automatic cloud-to-offline-to-Windows fallback.
+
+### Changed
+- **Removed All Chinese Text Across App, Logs, UI & Localization Fallbacks**:
+  - Migrated all 680+ UI localization keys in `windows/src/` from Chinese to native English keys; re-keyed `Resources/{en,fa,fr}.lproj/Localizable.strings`, `Resources/en.lproj/Localizable.stringsdict`, and `windows/src/Dragonfly/Strings/{en,fa,fr}.lproj/Windows.strings` to English keys (with Persian & French translations for ParsPack AI Studio, RegionBlocked, and ApiDisabled).
+  - Changed `Strings.cs` default/fallback language to English (`en` / `en-US`), limited embedded UI resources in `Dragonfly.csproj` and **Settings › Language › App language** to `Follow system`, `English`, `فارسی`, and `Français`, and converted default session titles (`Meeting ...`), meeting app labels, speaker prompt labels, CLI output, and all source comments to clean English (keeping backward compatibility for reading older saved records).
+- Unified Onboarding Step 0 (`Onboarding.AIStep`) around a clean segmented provider selector (**Google Gemini** | **ParsPack AI Studio** | **Offline** | **OpenRouter** | **ZenMux**) with **Google Gemini** as default/recommended in Settings › AI Service.
+- Switched OpenRouter and ZenMux default text models to `google/gemini-3.5-flash-lite`.
+- Updated `Translator.cs` to fall back to Lingva (`lingva.ml`) if Google GTX rate-limits (`429`) in production while keeping mock-handler isolation in unit tests.
+- Updated `.gitignore` to exclude local Kokoro/Piper `.onnx`/`.bin` weights, Whisper caches, and `windows/tools/.venv/`.
+
+### Removed
+- Completely removed legacy third-party provider and voice-cloning modules (`VoiceClone.cs`, `VoiceCloneDialog.cs`, `windows/spike/ming_asr.py`, and all associated provider/model/URL/UI references).
+- Removed strict `AIza` prefix lock on Google Gemini key inputs so `AQ.…` keys work seamlessly.

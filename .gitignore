@@ -1,0 +1,21 @@
+# Build & release output
+build/
+dist/
+windows/**/bin/
+windows/**/obj/
+windows/build/
+
+# Local offline Python environment & models (downloaded locally, never committed)
+windows/tools/.venv/
+windows/tools/whisper/
+windows/tools/kokoro/*.onnx
+windows/tools/kokoro/*.bin
+windows/tools/piper/models/*.onnx
+windows/tools/piper/models/*.onnx.json
+windows/tools/__pycache__/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.user
+*.suo

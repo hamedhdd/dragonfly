@@ -1,0 +1,64 @@
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, e.g. v1.10.1"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Verify tag matches VERSION
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          if ("v$v" -ne $env:TAG) { Write-Error "Tag $($env:TAG) != VERSION $v"; exit 1 }
+      - name: Unit tests
+        run: dotnet run --project windows/tests/Dragonfly.Tests/Dragonfly.Tests.csproj -c Release
+      - name: Build release packages
+        shell: pwsh
+        run: |
+          $v = $env:TAG.TrimStart("v")
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($pair in @(@("win-x64", "x64"), @("win-arm64", "ARM64"))) {
+            $out = "windows/build/Dragonfly-$($pair[0])"
+            dotnet publish windows/src/Dragonfly/Dragonfly.csproj -c Release -r $pair[0] -o $out -p:DebugType=embedded
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $exeName = "Dragonfly-$v-Windows-$($pair[1]).exe"
+            Copy-Item "$out/Dragonfly.exe" "dist/$exeName"
+          }
+          $lines = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          [System.IO.File]::WriteAllText("dist/checksums.txt", ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:TAG.TrimStart("v")
+          $notes = "Dragonfly $v for Windows`n`nWebsite: https://silversky.ir/dragonfly`n`nDownload ``Dragonfly-$v-Windows-x64.exe`` (or ARM64) and double-click to install."
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG dist/* --clobber
+          } else {
+            gh release create $env:TAG dist/* --title "Dragonfly $v" --notes $notes --latest
+          }

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows app: tray icon, notes window / subtitle bar, records, settings, onboarding.
+       WPF in code (no XAML), WinForms only for the tray icon; no NuGet packages. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Dragonfly</AssemblyName>
+    <RootNamespace>Dragonfly.App</RootNamespace>
+    <ApplicationIcon>Assets/dragonfly.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Self-contained WPF is ~200 MB; compressed ~half. Starts a little slower the first time. -->
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <Product>Dragonfly</Product>
+    <Company>Dragonfly</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is only here for the tray icon: keep its names out of the WPF code. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <!-- The UI text, inside the exe (Bundled.cs reads it): English, Persian, and French only. -->
+    <EmbeddedResource Include="../../../Resources/en.lproj/Localizable.strings*" LogicalName="strings/en.lproj/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../Resources/fa.lproj/Localizable.strings*" LogicalName="strings/fa.lproj/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../Resources/fr.lproj/Localizable.strings*" LogicalName="strings/fr.lproj/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Strings/en.lproj/Windows.strings" LogicalName="strings/en.lproj/Windows.strings" />
+    <EmbeddedResource Include="Strings/fa.lproj/Windows.strings" LogicalName="strings/fa.lproj/Windows.strings" />
+    <EmbeddedResource Include="Strings/fr.lproj/Windows.strings" LogicalName="strings/fr.lproj/Windows.strings" />
+    <!-- Both made by scripts/build.sh from docs/icon.png and Resources/sample/sample.m4a; committed so CI on Windows needs no Mac tools. -->
+    <Resource Include="Assets/dragonfly.ico" Link="dragonfly.ico" />
+    <!-- The voiceprint model (scripts/compress-voiceprint.py; WeSpeaker, CC BY 4.0), inside the exe so
+         single-file compression shrinks it too. -->
+    <EmbeddedResource Include="Assets/voiceprint.onnx" LogicalName="voiceprint.onnx" />
+    <EmbeddedResource Include="Assets/sample.wav" LogicalName="sample.wav" />
+    <ProjectReference Include="../Dragonfly.Core/Dragonfly.Core.csproj" />
+  </ItemGroup>
+</Project>
