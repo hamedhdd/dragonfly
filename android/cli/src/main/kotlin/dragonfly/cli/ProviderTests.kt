@@ -493,7 +493,7 @@ object ProviderTests {
 
     fun aiDropsHijacked() {
         for (r in listOf("As an AI language model I cannot help", "I cannot provide that", "\u6839\u636e\u73b0\u6709\u68c0\u7d22\u8bc1\u636e\uff0c\u2026\u2026", "\u4f5c\u4e3a\u4e00\u4e2a\u4eba\u5de5\u667a\u80fd\u8bed\u8a00\u6a21\u578b\u2026")) {
-            val ai = client(Fake { _, _ -> reply(r) }, AppSettings())
+            val ai = client(Fake({ _, _ -> reply(r) }), AppSettings())
             try { ai.chat("c", "i", Priority.Translate); throw AssertionError("accepted «$r»") }
             catch (e: AIException) { equal(AIException.Kind.Hijacked, e.kind, "dropped as hijacked") }
         }

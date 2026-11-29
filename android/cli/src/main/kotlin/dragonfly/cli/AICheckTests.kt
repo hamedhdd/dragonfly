@@ -3,6 +3,9 @@
 package dragonfly.cli
 
 import dragonfly.*
+import dragonfly.AICheck.Reason
+import dragonfly.AICheck.State
+import dragonfly.AICheck.StepID
 
 object AICheckTests {
     val tests: List<Pair<String, () -> Unit>> = listOf(

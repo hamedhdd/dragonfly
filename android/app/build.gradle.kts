@@ -22,6 +22,9 @@ val copyStrings = tasks.register<Sync>("copyStrings") {
     into(layout.buildDirectory.dir("generated/dragonflyAssets"))
 }
 
+val appVersion = rootProject.file("../VERSION").readText().trim()
+val appVersionCode = appVersion.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
 android {
     namespace = "ir.silversky.dragonfly"
     compileSdk = 36
@@ -32,10 +35,12 @@ android {
         applicationId = "ir.silversky.dragonfly"
         minSdk = 29          // AudioPlaybackCapture (phone audio) needs Android 10
         targetSdk = 36
-        versionCode = 1
-        versionName = rootProject.file("../VERSION").readText().trim()
+        versionCode = appVersionCode
+        versionName = appVersion
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
+
+    buildFeatures { buildConfig = true }
 
     // Speaker recognition's C inference (linux/native/voiceprint.c + jni/voiceprint_jni.c).
     externalNativeBuild {

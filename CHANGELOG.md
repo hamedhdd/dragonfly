@@ -15,6 +15,7 @@ All notable changes to **Dragonfly** are documented in this file following [Keep
   - Integrated and unified **macOS** (`Sources/Dragonfly/`, `Tests/DragonflyTests/`, `Package.swift`), **iOS** (`ios/`, `ios/LiveActivity/`), **Android** (`android/`), **Linux** (`linux/`), **Cloudflare Share Server** (`server/`), **Product Website** (`site/`), **Architecture Docs** (`docs/`), and **Dev Scripts/Tools** (`scripts/`, `tools/`) alongside **Windows** (`windows/`) in the `hamedhdd/dragonfly` monorepo.
 
 ### Fixed
+- Removed dead `VoiceRecorder` test in `Tests/DragonflyTests/SpeakMicTests.swift`, added nested `AICheck` type imports and `Fake` respond-lambda disambiguation in `android/cli/` tests, and enabled `buildFeatures { buildConfig = true }` with dynamic `VERSION`-based `versionCode` in `android/app/build.gradle.kts`.
 - Fixed remaining macOS Swift compile references (`uiIsChinese` layout flags, `trace.aiQueue`, optional `aiProvider` unwrap) and wired `android/app/build.gradle.kts` `copyStrings` asset output into `preBuild` with uncompressed `voiceprint.bin` assets.
 - Removed stale `zh-Hans.lproj` copy in `scripts/build.sh` and missing `scripts/check-agents.py` check in `scripts/test.sh` so macOS CI packaging and tests run cleanly.
 - Updated `scripts/release_notes.sh` `awk` parser to match Keep a Changelog `[version]` headings (`## [1.10.2] — ...`).
