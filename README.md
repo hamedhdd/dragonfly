@@ -108,6 +108,16 @@ Tagging `v<version>` (matching root [`VERSION`](VERSION)) triggers `.github/work
 | **Linux** | `.github/workflows/linux.yml` | `Dragonfly-<v>-Linux.tar.gz` (x86_64 + aarch64 `libdragonfly-voice-*.so`) | — |
 | **Android** | `.github/workflows/android.yml` | `Dragonfly-<v>-Android.apk` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (uses a CI-generated PKCS12 key when unset) |
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=serveroshq%2Fpane%2Chamedhdd%2Fdragonfly&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=serveroshq/pane,hamedhdd/dragonfly&type=Date&legend=top-left&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=serveroshq/pane,hamedhdd/dragonfly&type=Date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=serveroshq/pane,hamedhdd/dragonfly&type=Date&legend=top-left" />
+ </picture>
+</a>
+
 ## License
 
 Licensed under [Apache-2.0](LICENSE). The bundled speaker voiceprint model uses WeSpeaker ResNet34-LM trained on VoxCeleb (CC BY 4.0).

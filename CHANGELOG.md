@@ -5,6 +5,7 @@ All notable changes to **Dragonfly** are documented in this file following [Keep
 ## [1.10.2] — 2026-11-29
 
 ### Added
+- **Repository Star History**: Added Star History chart comparison for `serveroshq/pane` and `hamedhdd/dragonfly` in `README.md` before the License section.
 - **Multi-Platform GitHub Actions CI & Releases (Windows, macOS, Linux, Android — excluding iOS)**:
   - Added `.github/workflows/build.yml` (macOS CI: Swift unit tests + Apple Silicon & Intel `.dmg`/`.zip` packaging on `macos-26`).
   - Added `.github/workflows/linux.yml` (Linux CI: `ubuntu-22.04` x86_64 & `ubuntu-22.04-arm` aarch64 native `libdragonfly-voice-*.so` compilation, tarball packaging, installation check, voiceprint unit tests, and `xvfb-run` + PulseAudio smoke tests across Ubuntu 22.04 / 24.04).
