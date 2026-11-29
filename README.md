@@ -96,6 +96,18 @@ Place offline voice weights in:
 - [`android/README.md`](android/README.md) — Android build, SDK setup, and CLI test runner.
 - [`tools/README.md`](tools/README.md) — macOS/iOS developer automation tools (`lsctl`, `macos-vm`, `audio-probe`).
 
+## License & Releases
+
+### Multi-Platform CI & GitHub Releases
+Tagging `v<version>` (matching root [`VERSION`](VERSION)) triggers `.github/workflows/release.yml`, which builds and attaches releases for **Windows**, **macOS**, **Linux**, and **Android** (iOS is excluded from automated GitHub Releases):
+
+| Platform | Workflow | Release Artifacts | Optional Signing Secrets |
+|---|---|---|---|
+| **Windows** | `.github/workflows/windows.yml` | `Dragonfly-<v>-Windows-x64.exe`, `Dragonfly-<v>-Windows-ARM64.exe` | — |
+| **macOS** | `.github/workflows/build.yml` | `Dragonfly-<v>-macOS-AppleSilicon.{dmg,zip}`, `Dragonfly-<v>-macOS-Intel.{dmg,zip}` | `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` (defaults to ad-hoc signing when unset) |
+| **Linux** | `.github/workflows/linux.yml` | `Dragonfly-<v>-Linux.tar.gz` (x86_64 + aarch64 `libdragonfly-voice-*.so`) | — |
+| **Android** | `.github/workflows/android.yml` | `Dragonfly-<v>-Android.apk` | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (uses a CI-generated PKCS12 key when unset) |
+
 ## License
 
 Licensed under [Apache-2.0](LICENSE). The bundled speaker voiceprint model uses WeSpeaker ResNet34-LM trained on VoxCeleb (CC BY 4.0).

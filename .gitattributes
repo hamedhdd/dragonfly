@@ -1,3 +1,7 @@
 # Fixtures are compared byte for byte (\n line ends) on every platform, Windows checkouts too.
 Tests/fixtures/** -text
 windows/tests/Dragonfly.Tests/Fixtures/** text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+linux/bin/dragonfly text eol=lf
+linux/scripts/dragonflyctl text eol=lf

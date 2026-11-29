@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build, e.g. v1.10.1"
+        description: "Release tag to build, e.g. v1.10.2"
         required: true
 
 permissions:
@@ -16,7 +16,19 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Verify tag matches VERSION
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          [[ "v$VERSION" == "$TAG" ]] || { echo "Tag $TAG != VERSION $VERSION"; exit 1; }
+
   windows:
+    needs: verify
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +37,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Verify tag matches VERSION
-        shell: pwsh
-        run: |
-          $v = (Get-Content VERSION -Raw).Trim()
-          if ("v$v" -ne $env:TAG) { Write-Error "Tag $($env:TAG) != VERSION $v"; exit 1 }
       - name: Unit tests
         run: dotnet run --project windows/tests/Dragonfly.Tests/Dragonfly.Tests.csproj -c Release
       - name: Build release packages
@@ -41,24 +48,205 @@ jobs:
             $out = "windows/build/Dragonfly-$($pair[0])"
             dotnet publish windows/src/Dragonfly/Dragonfly.csproj -c Release -r $pair[0] -o $out -p:DebugType=embedded
             if ($LASTEXITCODE -ne 0) { exit 1 }
-            $exeName = "Dragonfly-$v-Windows-$($pair[1]).exe"
-            Copy-Item "$out/Dragonfly.exe" "dist/$exeName"
+            Copy-Item "$out/Dragonfly.exe" "dist/Dragonfly-$v-Windows-$($pair[1]).exe"
           }
-          $lines = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
-            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($_.Name)"
-          }
-          [System.IO.File]::WriteAllText("dist/checksums.txt", ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
+  mac:
+    needs: verify
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Unit tests
+        run: scripts/test.sh
+      - name: Optional Developer ID signing identity
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+        run: |
+          if [[ -z "$MAC_CERT_P12_BASE64" || -z "$NOTARY_KEY_P8_BASE64" ]]; then
+            echo "::notice::MAC_CERT_P12_BASE64 or NOTARY_KEY_P8_BASE64 not set; building ad-hoc signed macOS packages"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          base64 --decode <<< "$MAC_CERT_P12_BASE64" > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          curl -fsSL -o "$RUNNER_TEMP/devidg2.der" http://certs.apple.com/devidg2.der
+          security import "$RUNNER_TEMP/devidg2.der" -k "$KEYCHAIN" || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -nE 's/.*"(Developer ID Application: .*)"/\1/p' | head -1)
+          [[ -n "$IDENTITY" ]] || { echo "::error::no Developer ID Application identity in MAC_CERT_P12_BASE64"; exit 1; }
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          base64 --decode <<< "$NOTARY_KEY_P8_BASE64" > "$RUNNER_TEMP/notary.p8"
+          echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+      - name: Package macOS builds
+        run: scripts/package.sh
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+      - name: Check Gatekeeper accepts signed packages
+        if: env.SIGN_IDENTITY != ''
+        run: |
+          for f in build/Dragonfly-*.dmg; do spctl -a -t open --context context:primary-signature -v "$f"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            build/Dragonfly-*.dmg
+            build/Dragonfly-*.zip
+
+  linux-native:
+    needs: verify
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - run: linux/native/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.runner }}
+          path: linux/native/out/libdragonfly-voice-*.so
+
+  linux:
+    needs: [verify, linux-native]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voice-*
+          path: linux/native/out
+          merge-multiple: true
+      - name: Build tarball
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          linux/scripts/build.sh
+          tar -tzf linux/build/dragonfly-linux-*.tar.gz | grep -q 'lib/libdragonfly-voice-x86_64.so$'
+          tar -tzf linux/build/dragonfly-linux-*.tar.gz | grep -q 'lib/libdragonfly-voice-aarch64.so$'
+          mkdir -p dist && cp linux/build/dragonfly-linux-*.tar.gz "dist/Dragonfly-${TAG#v}-Linux.tar.gz"
+      - name: Desktop libraries
+        run: sudo apt-get install -y -q python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 libpulse0 pulseaudio pulseaudio-utils xvfb
+      - name: Install
+        run: |
+          mkdir -p "$RUNNER_TEMP/install" && tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/install"
+          sh "$RUNNER_TEMP/install/dragonfly-linux/install.sh"
+          test -x ~/.local/lib/dragonfly/bin/dragonfly
+      - name: Unit tests against the shipped voiceprint library
+        working-directory: linux
+        run: |
+          lib="$HOME/.local/lib/dragonfly/lib/libdragonfly-voice-$(uname -m).so"
+          test -f "$lib"
+          DRAGONFLY_VOICE_LIB="$lib" scripts/test.sh
+      - name: Smoke test of the installed app
+        run: |
+          cp linux/scripts/smoke.sh linux/scripts/dragonflyctl ~/.local/lib/dragonfly/bin/
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
+          SMOKE_VOICES=1 xvfb-run -a ~/.local/lib/dragonfly/bin/smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.tar.gz
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+      - name: Unit tests
+        run: |
+          gradle --console=plain -q :cli:installDist
+          JAVA_OPTS="-Ddragonfly.resources=$PWD/../Resources -Ddragonfly.androidStrings=$PWD/app/src/main/strings" cli/build/install/dragonfly-cli/bin/dragonfly-cli test
+      - name: NDK
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.14206865" > /dev/null
+      - name: Build and sign release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export DRAGONFLY_KEYSTORE="$RUNNER_TEMP/release.jks"
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$DRAGONFLY_KEYSTORE"
+            export DRAGONFLY_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            export DRAGONFLY_KEY_ALIAS="${ANDROID_KEY_ALIAS:-dragonfly}"
+            export DRAGONFLY_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$DRAGONFLY_KEYSTORE_PASSWORD}"
+          else
+            echo "::notice::ANDROID_KEYSTORE_BASE64 not set; generating a CI release keystore (configure ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets for persistent upgrade signing)"
+            GEN_PW=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore "$DRAGONFLY_KEYSTORE" -storetype PKCS12 \
+              -alias dragonfly -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$GEN_PW" -keypass "$GEN_PW" \
+              -dname "CN=Dragonfly Release, O=SilverSky, C=IR" >/dev/null 2>&1
+            export DRAGONFLY_KEYSTORE_PASSWORD="$GEN_PW"
+            export DRAGONFLY_KEY_ALIAS="dragonfly"
+            export DRAGONFLY_KEY_PASSWORD="$GEN_PW"
+          fi
+          gradle --console=plain -q :app:assembleRelease
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk "../dist/Dragonfly-${TAG#v}-Android.apk"
+          scripts/check-release.sh "../dist/Dragonfly-${TAG#v}-Android.apk"
+          rm -f "$DRAGONFLY_KEYSTORE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+
+  publish:
+    needs: [verify, mac, windows, linux, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: Publish GitHub Release
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          PLATFORMS: mac windows linux android
         run: |
-          $v = $env:TAG.TrimStart("v")
-          $notes = "Dragonfly $v for Windows`n`nWebsite: https://silversky.ir/dragonfly`n`nDownload ``Dragonfly-$v-Windows-x64.exe`` (or ARM64) and double-click to install."
-          gh release view $env:TAG *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:TAG dist/* --clobber
-          } else {
-            gh release create $env:TAG dist/* --title "Dragonfly $v" --notes $notes --latest
-          }
+          rm -f dist/libdragonfly-voice-*.so
+          (cd dist && sha256sum -- * > checksums.txt)
+          cat dist/checksums.txt
+          scripts/release_notes.sh "${TAG#v}" > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Dragonfly ${TAG#v}" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" dist/* --title "Dragonfly ${TAG#v}" --notes-file notes.md --latest
+          fi

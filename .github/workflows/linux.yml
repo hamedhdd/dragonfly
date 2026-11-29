@@ -1,0 +1,77 @@
+name: linux
+
+on:
+  push:
+    branches: [main]
+    paths: ["linux/**", "Resources/**/Localizable.strings", "VERSION", ".github/workflows/linux.yml"]
+  pull_request:
+    paths: ["linux/**", "Resources/**/Localizable.strings", "VERSION", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+
+jobs:
+  native:
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: linux/native/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.runner }}
+          path: linux/native/out/libdragonfly-voice-*.so
+
+  package:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voice-*
+          path: linux/native/out
+          merge-multiple: true
+      - name: Build
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && linux/scripts/build.sh
+      - name: Verify both architectures are included
+        run: |
+          tar -tzf linux/build/dragonfly-linux-*.tar.gz | grep -q 'lib/libdragonfly-voice-x86_64.so$'
+          tar -tzf linux/build/dragonfly-linux-*.tar.gz | grep -q 'lib/libdragonfly-voice-aarch64.so$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dragonfly-linux
+          path: linux/build/dragonfly-linux-*.tar.gz
+
+  check:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dragonfly-linux
+      - name: Desktop libraries
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 libpulse0 pulseaudio pulseaudio-utils xvfb
+      - name: Install
+        run: |
+          tar -xzf dragonfly-linux-*.tar.gz
+          sh dragonfly-linux/install.sh
+          test -x ~/.local/lib/dragonfly/bin/dragonfly
+      - name: Unit tests against the shipped voiceprint library
+        working-directory: linux
+        run: |
+          lib="$HOME/.local/lib/dragonfly/lib/libdragonfly-voice-$(uname -m).so"
+          test -f "$lib"
+          DRAGONFLY_VOICE_LIB="$lib" scripts/test.sh
+      - name: Smoke test of the installed app
+        run: |
+          cp linux/scripts/smoke.sh linux/scripts/dragonflyctl ~/.local/lib/dragonfly/bin/
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
+          SMOKE_VOICES=1 xvfb-run -a ~/.local/lib/dragonfly/bin/smoke.sh

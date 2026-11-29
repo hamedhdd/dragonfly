@@ -1,0 +1,1 @@
+**Windows** (Windows 10 2004 or later): download `Dragonfly-<version>-Windows-x64.exe` (`Dragonfly-<version>-Windows-ARM64.exe` on ARM64 devices) and double-click it; it installs without admin rights. If SmartScreen prompts: **More info › Run anyway**.

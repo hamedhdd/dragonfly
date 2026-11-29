@@ -24,8 +24,6 @@ cp Resources/sample/sample.m4a "$APP/Contents/Resources/"
 # The experimental voiceprint model; the app compiles it on first use (no coremlcompiler in the CLT).
 cp -R Resources/models/SpeakerEmbedding.mlpackage "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
-# Traditional Chinese systems get the Chinese UI rather than English (there is no zh-Hant translation).
-cp -R Resources/zh-Hans.lproj "$APP/Contents/Resources/zh-Hant.lproj"
 
 PLIST="$APP/Contents/Info.plist"
 # One version for every platform, in VERSION at the repo root (the committed Info.plist value is unused).

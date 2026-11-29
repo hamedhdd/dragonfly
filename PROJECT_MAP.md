@@ -8,9 +8,14 @@
 
 ```text
 dragonfly/
-├── .github/workflows/
-│   ├── windows.yml                         # Windows CI workflow (Dragonfly.Tests + Win x64/ARM64 publish)
-│   └── release.yml                         # Tag-driven Windows GitHub Release builder (`Dragonfly-<v>-Windows-*.exe` + `checksums.txt`)
+├── .github/
+│   ├── release-notes-{mac,windows,linux,android}.md # Per-platform install snippets appended to GitHub releases
+│   └── workflows/
+│       ├── android.yml                     # Android CI workflow (:cli JVM unit tests, NDK, debug/release APKs)
+│       ├── build.yml                       # macOS CI workflow (scripts/test.sh + Universal dmg/zip packaging)
+│       ├── linux.yml                       # Linux CI workflow (Ubuntu 22.04/24.04 x86_64 + ARM64 native + GTK smoke test)
+│       ├── windows.yml                     # Windows CI workflow (Dragonfly.Tests + Win x64/ARM64 publish)
+│       └── release.yml                     # Tag-driven multi-platform Release builder (Windows, macOS, Linux, Android + checksums.txt; excludes iOS)
 ├── Package.swift                           # macOS Swift Package manifest (`Dragonfly`, `DragonflyIcon`, `DragonflyTests`)
 ├── Sources/
 │   ├── Dragonfly/                          # macOS native SwiftUI/AppKit app (`ir.silversky.dragonfly`) & shared Apple core

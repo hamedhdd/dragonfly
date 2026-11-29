@@ -1,0 +1,1 @@
+**macOS** (macOS 14.4 or later): download `Dragonfly-<version>-macOS-AppleSilicon.dmg` (Apple silicon) or `Dragonfly-<version>-macOS-Intel.dmg` (Intel), open it and drag **Dragonfly** into **Applications**. First launch (if ad-hoc signed): **System Settings › Privacy & Security › Open Anyway**.

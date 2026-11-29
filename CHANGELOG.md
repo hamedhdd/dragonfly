@@ -2,11 +2,22 @@
 
 All notable changes to **Dragonfly** are documented in this file following [Keep a Changelog](https://keepachangelog.com/) conventions.
 
-## [Unreleased] — 2026-11-29
+## [1.10.2] — 2026-11-29
 
 ### Added
+- **Multi-Platform GitHub Actions CI & Releases (Windows, macOS, Linux, Android — excluding iOS)**:
+  - Added `.github/workflows/build.yml` (macOS CI: Swift unit tests + Apple Silicon & Intel `.dmg`/`.zip` packaging on `macos-26`).
+  - Added `.github/workflows/linux.yml` (Linux CI: `ubuntu-22.04` x86_64 & `ubuntu-22.04-arm` aarch64 native `libdragonfly-voice-*.so` compilation, tarball packaging, installation check, voiceprint unit tests, and `xvfb-run` + PulseAudio smoke tests across Ubuntu 22.04 / 24.04).
+  - Added `.github/workflows/android.yml` (Android CI: JDK 21 + Gradle 9.8.2 `:cli:installDist` JVM tests, NDK build, `:app:assembleDebug` + `:app:assembleRelease`).
+  - Upgraded `.github/workflows/release.yml` to build and publish all 4 non-iOS platforms (`Dragonfly-<v>-Windows-x64.exe`, `Dragonfly-<v>-Windows-ARM64.exe`, `Dragonfly-<v>-macOS-AppleSilicon.{dmg,zip}`, `Dragonfly-<v>-macOS-Intel.{dmg,zip}`, `Dragonfly-<v>-Linux.tar.gz`, `Dragonfly-<v>-Android.apk`, and unified `checksums.txt`) with optional macOS Developer ID notarization and Android keystore secrets (falling back cleanly to ad-hoc macOS signing and a CI-generated Android release keystore when secrets are not set).
+  - Added clean English platform release-note templates (`.github/release-notes-{mac,windows,linux,android}.md`).
 - **Full Multi-Platform Dragonfly Integration**:
   - Integrated and unified **macOS** (`Sources/Dragonfly/`, `Tests/DragonflyTests/`, `Package.swift`), **iOS** (`ios/`, `ios/LiveActivity/`), **Android** (`android/`), **Linux** (`linux/`), **Cloudflare Share Server** (`server/`), **Product Website** (`site/`), **Architecture Docs** (`docs/`), and **Dev Scripts/Tools** (`scripts/`, `tools/`) alongside **Windows** (`windows/`) in the `hamedhdd/dragonfly` monorepo.
+
+### Fixed
+- Removed stale `zh-Hans.lproj` copy in `scripts/build.sh` and missing `scripts/check-agents.py` check in `scripts/test.sh` so macOS CI packaging and tests run cleanly.
+- Updated `scripts/release_notes.sh` `awk` parser to match Keep a Changelog `[version]` headings (`## [1.10.2] — ...`).
+- Enforced LF (`\n`) line endings in `.gitattributes` for `*.sh`, `*.py`, `linux/bin/dragonfly`, and `linux/scripts/dragonflyctl`, and marked all POSIX scripts executable (`100755`) in Git.
 
 ### Changed
 - **Unified AI Provider & API Client Refactor (`AIClient` / `AIProvider`)**:
