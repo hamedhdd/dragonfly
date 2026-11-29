@@ -97,7 +97,7 @@ struct AICheckTests {
         c.fail(.reach, .unreachable)
         c.localNetworkDenied = true
         #expect(c.needsLocalNetwork)
-        #expect(c.message(service: "s", host: "192.168.1.20", model: "m") == "知了没有本地网络权限，连不上 192.168.1.20。")
+        #expect(c.message(service: "s", host: "192.168.1.20", model: "m") == "Dragonfly isn't allowed on the local network, so it can't reach 192.168.1.20.")
         #expect(c.proxyLine(service: "s", host: "192.168.1.20") == nil)
         c.pass(upTo: .text, seconds: 1)
         #expect(!c.localNetworkDenied && !c.needsLocalNetwork)
@@ -108,6 +108,6 @@ struct AICheckTests {
         var h = AICheck()
         h.hear = .localNetworkDenied
         #expect(h.needsLocalNetwork)
-        #expect(h.hearLine(host: "192.168.1.20", model: "m")?.contains("本地网络") == true)
+        #expect(h.hearLine(host: "192.168.1.20", model: "m")?.contains("local network") == true)
     }
 }

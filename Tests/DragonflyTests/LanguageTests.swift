@@ -55,8 +55,8 @@ import Testing
 
 @Suite struct FollowSystemTests {
     @Test(arguments: [
-        (["zh-Hans-CN"], "zh-CN"), (["en-US"], "en"), (["en-CA", "zh-Hans-CA"], "zh-CN"),
-        (["ja-JP", "zh-Hant-TW"], "zh-TW"), (["ja-JP", "en-US"], "ja"), ([String](), "zh-CN"),
+        (["zh-Hans-CN"], "zh-CN"), (["en-US"], "en"), (["en-CA", "zh-Hans-CA"], "en"),
+        (["ja-JP", "zh-Hant-TW"], "ja"), (["ja-JP", "en-US"], "ja"), ([String](), "en"),
     ])
     func myLanguageIsChineseWhenListed(prefs: [String], mine: String) {
         #expect(myLanguage(systemLanguages: prefs) == mine)
@@ -75,7 +75,7 @@ import Testing
         #expect(followSystemTarget(source: "zh-CN", systemLanguages: ["en-CA", "zh-Hans-CA"]) == "en")
         #expect(followSystemTarget(source: "ja", systemLanguages: ["ja-JP", "en-US"]) == "en")
         #expect(followSystemTarget(source: "zh-CN", systemLanguages: ["zh-Hans-CN"]) == "en")
-        #expect(followSystemTarget(source: "en", systemLanguages: ["en-US"]) == "zh-CN")
+        #expect(followSystemTarget(source: "en", systemLanguages: ["en-US"]) == "fa")
     }
 
     @Test func speakLocaleComesFromMyLanguage() {

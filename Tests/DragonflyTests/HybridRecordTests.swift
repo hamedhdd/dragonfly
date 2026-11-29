@@ -22,7 +22,7 @@ import Testing
 
     @Test func anUnpluggedMicSaysWhatTookOver() {
         #expect(RoomMicLoss.detail(next: "MacBook Pro Microphone", builtIn: true, both: true) == L("Now using the Mac's microphone"))
-        #expect(RoomMicLoss.detail(next: "Jabra Speak 510", builtIn: false, both: false) == L("已改用 Jabra Speak 510"))
+        #expect(RoomMicLoss.detail(next: "Jabra Speak 510", builtIn: false, both: false) == L("Now using Jabra Speak 510"))
         #expect(RoomMicLoss.detail(next: nil, builtIn: false, both: true) == L("Hearing the Mac only"))
         #expect(RoomMicLoss.detail(next: nil, builtIn: false, both: false) == L("No other microphone, so listening is paused"))
     }

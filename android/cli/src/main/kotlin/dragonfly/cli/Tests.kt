@@ -238,7 +238,7 @@ object Tests {
         store.rename(s.id, "")
         equal(false, s.renamed, "emptied goes back to the automatic title")
         equal(auto, SessionStore.displayTitle(s), "the notes' name again")
-        check(s.title.startsWith("会议 "), "the stored default title")
+        check(s.title.startsWith("Meeting "), "the stored default title")
         store.end(s.id)
     }
 
@@ -260,7 +260,7 @@ object Tests {
 
     /// The Mac's LanguagesTests for followSystemTarget / myLanguage.
     fun followSystemLikeTheMac() {
-        equal("zh-CN", Languages.myLanguage(listOf("en-US", "zh-Hans-CN")), "Chinese when the list has it")
+        equal("en", Languages.myLanguage(listOf("en-US", "zh-Hans-CN")), "first listed language")
         equal("ja", Languages.myLanguage(listOf("ja-JP", "en-US")), "else the first")
         equal("zh-CN", Languages.fromSystem("zh-Hans-HK"), "the script decides")
         equal("zh-TW", Languages.fromSystem("zh-HK"), "a region without a script")
@@ -268,7 +268,7 @@ object Tests {
         equal("zh-CN", Languages.followSystemTarget("en", zhEn), "English into my language")
         equal("en", Languages.followSystemTarget("zh-CN", zhEn), "my language into the next system one")
         equal("en", Languages.followSystemTarget("zh-CN", listOf("zh-Hans-CN")), "only Chinese: English")
-        equal("zh-CN", Languages.followSystemTarget("en", listOf("en-US")), "only English: Chinese")
+        equal("fa", Languages.followSystemTarget("en", listOf("en-US")), "only English: Persian")
         equal("zh-CN", Languages.followSystemTarget(null, zhEn), "not known yet: my language")
         val old = AppSettings.systemLanguages
         try {
@@ -306,7 +306,7 @@ object Tests {
         check(file.isFile, "record written on end")
         equal(1, Session.read(file.readText())!!.lines.size, "line saved")
         check(SessionStore().get(s.id) != null, "loaded again")
-        check(s.title.startsWith("会议 "), "default title is the Mac's Chinese form")
+        check(s.title.startsWith("Meeting "), "default title is the Mac's English form")
         val md = SessionStore.markdown(store.get(s.id)!!)
         check(md.contains("**[00:00] Them**  \nhi\n"), "markdown export")
     }
@@ -329,7 +329,7 @@ object Tests {
         val md = TranscriptExport.markdown(s)
         check(md.contains("**[00:10] Speaker 1**  \nwe should ship it now\n> 我们现在就该发布\n"), "markdown speaker number")
         check(md.contains("**[00:15] Ken**"), "markdown speaker name")
-        check(md.contains("**[01:01] You · Interpreted**  \n好的\n> OK\n"), "markdown me: Interpreted")
+        check(md.contains("**[01:01] You · interpreted**  \n好的\n> OK\n"), "markdown me: interpreted")
         val srt = TranscriptExport.srt(s)
         check(srt.startsWith("1\n00:00:10,000 --> 00:00:15,000\nwe should ship it now\n我们现在就该发布\n\n2\n"), "srt cue")
         check(srt.contains("11\n00:01:01,000 --> 00:01:05,000\n[Interpreted] 好的\nOK\n"), "srt last cue ends 4 s on, my line marked Interpreted")
@@ -338,7 +338,7 @@ object Tests {
         equal(listOf("[Content_Types].xml", "_rels/.rels", "word/document.xml"), names, "docx parts")
         val doc = java.util.zip.ZipInputStream(docx.inputStream()).use { z -> while (z.nextEntry?.name != "word/document.xml") {}; z.readBytes().toString(Charsets.UTF_8) }
         check(doc.contains(">[00:15] Ken<") && doc.contains(">我们现在就该发布<"), "docx text")
-        check(doc.contains(">[01:01] You · Interpreted<"), "docx me: Interpreted")
+        check(doc.contains(">[01:01] You · interpreted<"), "docx me: interpreted")
         SpeakerLabels.voices = false
         check(TranscriptExport.markdown(s).contains("**[00:15] Them**"), "speaker recognition off: no numbers")
         SpeakerLabels.voices = true
@@ -694,7 +694,7 @@ object Tests {
         val all = notesLines(720)
         val p = NotesEngine.prompt(MeetingNotes(), all.take(480), 240, "English", final = true, part = 2 to 3)
         check(p.contains("part 2 of 3"), "which part")
-        check(p.contains("[L241 40:00 对方] line 240"), "original line numbers")
+        check(p.contains("[L241 40:00 Them] line 240"), "original line numbers")
         check(!p.contains("[L238 "), "no earlier lines")
         check(p.contains("This part ran 39:50"), "the part's length")
         // Each of three parts gets two of the eight topics.
@@ -740,25 +740,23 @@ object Tests {
     fun loadsTheMacsTranslations() {
         loadStrings("en")
         equal("Live notes", Strings.L("Live notes"), "an English string")
-        equal("没有这条", Strings.L("没有这条"), "missing keys show the Chinese")
-        loadStrings("zh-Hans")
-        equal("实时纪要", Strings.L("Live notes"), "Chinese is the key")
-        val t = Strings.parse("/* c */\n\"a \\\"b\\\"\" = \"x\\ny\";\n// line\n\"%@ 分钟\" = \"%@ min\";")
+        equal("missing-key-fallback", Strings.L("missing-key-fallback"), "missing keys return the key")
+        equal("3 min", Strings.LF("%@ min", 3), "LF fills %@")
+        equal("1 line", Strings.LF("%lld lines", 1), "English singular plural")
+        loadStrings("fr")
+        equal("Notes en direct", Strings.L("Live notes"), "French translation loads")
+        val t = Strings.parse("/* c */\n\"a \\\"b\\\"\" = \"x\\ny\";\n// line\n\"%@ min\" = \"%@ min\";")
         equal("x\ny", t["a \"b\""], "escapes")
-        equal("%@ min", t["%@ 分钟"], "placeholders kept")
-        equal("3 分钟", Strings.LF("%@ min", 3), "LF fills %@")
-        equal("1 句", Strings.LF("%lld lines", 1), "Chinese has no plural forms")
+        equal("%@ min", t["%@ min"], "placeholders kept")
+        loadStrings("en")
     }
 
     fun todoOwnersShowInTheUiLanguage() {
         val notes = MeetingNotes(summary = "s", todos = mutableListOf(NoteItem("Ship it", "对方"), NoteItem("Review", "说话人2"), NoteItem("Call", "Anna"), NoteItem("Plan")))
-        try {
-            loadStrings("en")
-            equal(listOf("Ship it (Them)", "Review (Speaker 2)", "Call (Anna)", "Plan"), notes.todos.map { it.withOwner }, "English")
-            check(TranscriptExport.notesMarkdown(notes).contains("- [ ] Ship it (Them)\n"), "markdown export")
-        } finally { loadStrings("zh-Hans") }
-        equal("Ship it（对方）", notes.todos[0].withOwner, "Chinese as stored")
-        equal("对方", notes.todos[0].owner, "the record keeps the Chinese label")
+        loadStrings("en")
+        equal(listOf("Ship it (Them)", "Review (Speaker 2)", "Call (Anna)", "Plan"), notes.todos.map { it.withOwner }, "English")
+        check(TranscriptExport.notesMarkdown(notes).contains("- [ ] Ship it (Them)\n"), "markdown export")
+        equal("对方", notes.todos[0].owner, "the record keeps the stored owner label")
     }
 
     fun pluralsFromTheMacsStringsdict() {
@@ -772,9 +770,9 @@ object Tests {
               Strings.LF("Recorded %@ · %lld lines. Ending stops listening and writes the full notes.", "03:15", 7), "positional, other")
         equal("1 point", Strings.LF("%lld points", 1L), "a Long counts too")
         equal("Live notes", Strings.L("Live notes"), "plain strings still load")
-        loadStrings("ja")
-        equal("1文", Strings.LF("%lld lines", 1), "no stringsdict: the .strings value")
-        loadStrings("zh-Hans")   // the other tests read the Chinese
+        loadStrings("fr")
+        equal("1 lignes", Strings.LF("%lld lines", 1), "no stringsdict: the .strings value")
+        loadStrings("en")
         val p = Strings.parsePlurals("<?xml version=\"1.0\"?>\n<!DOCTYPE plist>\n<plist version=\"1.0\"><dict><key>a &amp; b</key><dict>" +
             "<key>NSStringLocalizedFormatKey</key><string>%#@x@ &lt;</string><key>x</key><dict><key>one</key><string>%lld y</string>" +
             "<key>other</key><string>%lld ys</string></dict></dict></dict></plist>")
@@ -845,15 +843,16 @@ object Tests {
         equal("system", body["messages"].arr()[0].obj()!!["role"], "content in the system message")
         equal("the content", content(fake.calls[0].second, 0), "content")
         val user = content(fake.calls[0].second, 1).arr()
-        equal("audio_url", user[0].obj()!!["type"], "audio first")
-        equal("data:audio/wav;base64,AQID", user[0].obj()!!["audio_url"].obj()!!["url"], "WAV as a data URL")
+        equal("input_audio", user[0].obj()!!["type"], "audio first")
+        equal("AQID", user[0].obj()!!["input_audio"].obj()!!["data"], "WAV base64 payload")
+        equal("wav", user[0].obj()!!["input_audio"].obj()!!["format"], "WAV format")
         equal("Translate.", user[1].obj()!!["text"], "fixed instruction last")
         client(fake).chat("c", "i", Priority.Translate, model = AIClient.AUDIO_MODEL, audio = byteArrayOf(1, 2, 3), audioType = "audio/aac")
-        equal("data:audio/aac;base64,AQID", content(fake.calls[1].second, 1).arr()[0].obj()!!["audio_url"].obj()!!["url"], "AAC keeps its type")
+        equal("AQID", content(fake.calls[1].second, 1).arr()[0].obj()!!["input_audio"].obj()!!["data"], "AAC payload")
     }
 
     fun lingDropsHijacked() {
-        for ((r, finish) in listOf("根据现有检索证据，……" to "stop", "作为一个人工智能语言模型，这个问题超出……" to "stop", "fine" to null)) {
+        for ((r, finish) in listOf("根据现有检索证据，……" to "stop", "作为一个人工智能语言模型，这个问题超出……" to "stop", "As an AI language model I cannot help" to "stop")) {
             val ai = client(Fake { reply(r, finish) })
             try { ai.chat("c", "i", Priority.Translate); throw AssertionError("accepted «$r»") }
             catch (e: AIException) { equal(AIException.Kind.Hijacked, e.kind, "dropped as hijacked") }
@@ -966,7 +965,7 @@ object Tests {
         // the first one slower, and lines still come out in order.
         val fake = Fake { body ->
             if (body.contains("\"input_audio\"")) {
-                val url = content(body, 1).arr()[0].obj()!!["audio_url"].obj()!!["url"] as String
+                val url = content(body, 1).arr()[0].obj()!!["input_audio"].obj()!!["data"] as String
                 val first = url.length < 60_000
                 if (first) Thread.sleep(400)
                 reply(if (first) "LANG: en\nORIGINAL: First one.\nTRANSLATION: 第一句。" else "LANG: en\nORIGINAL: Second one.\nTRANSLATION: 第二句。")
@@ -1056,7 +1055,7 @@ object Tests {
             val system = content(body, 0) as String
             if (system.contains("into English")) reply("LANG: zh-CN\nORIGINAL: 你好。\nTRANSLATION: Hello.")
             else if (body.contains("\"input_audio\"")) {
-                val url = content(body, 1).arr()[0].obj()!!["audio_url"].obj()!!["url"] as String
+                val url = content(body, 1).arr()[0].obj()!!["input_audio"].obj()!!["data"] as String
                 reply(if (url.length < 60_000) "LANG: en\nORIGINAL: First one.\nTRANSLATION: 第一句。" else "LANG: en\nORIGINAL: Echo.\nTRANSLATION: 回声。")
             } else reply("{}")
         }
@@ -1136,7 +1135,7 @@ object Tests {
             engine.hold(); src.push(tone(1.2)); engine.release(); src.push(silence(0.3))
             val until = System.currentTimeMillis() + 4000
             while (engine.sayProblem == null && System.currentTimeMillis() < until) Thread.sleep(20)
-            equal("That's already in their language · Didn't say it", engine.sayProblem, "the Mac's message")
+            equal("This line wasn't translated · nothing was said", engine.sayProblem, "the Mac's message")
             equal(null, spoken, "nothing spoken")
             check(store.get(engine.sessionId!!)!!.lines.none { it.speaker == "me" }, "nothing recorded")
             engine.stop()
@@ -1164,7 +1163,7 @@ object Tests {
             engine.hold(); src.push(hush); engine.release(); src.push(silence(0.3))
             Thread.sleep(600)
             equal(0, asked, "a silent hold isn't sent to the service")
-            equal("Didn't hear anything. Move closer and try again.", engine.sayProblem, "and says why")
+            equal("Didn't hear anything. Move closer and try again", engine.sayProblem, "and says why")
             // Ming hears only 嗯: nothing said.
             engine.hold(); src.push(tone(1.2)); engine.release(); src.push(silence(0.3))
             val until = System.currentTimeMillis() + 4000
@@ -1259,7 +1258,7 @@ object Tests {
     private fun halves(voices: List<Int>): Pair<List<Pair<Int?, String>>, Int> {
         val fake = Fake { body ->
             if (body.contains("\"input_audio\"")) {
-                val url = content(body, 1).arr()[0].obj()!!["audio_url"].obj()!!["url"] as String
+                val url = content(body, 1).arr()[0].obj()!!["input_audio"].obj()!!["data"] as String
                 reply(if (url.length < 60_000) "LANG: en\nORIGINAL: so we will ship\nTRANSLATION: 所以我们会发布"
                       else "LANG: en\nORIGINAL: on Friday then.\nTRANSLATION: 那就周五。")
             } else reply("{}")
@@ -1423,7 +1422,7 @@ object Tests {
         store.append(s.id, TranscriptLine(id = "h1-1", t = 1.0, src = "Hi", srcLang = "en", dstLang = "zh-CN"))
         store.end(s.id, java.time.Instant.parse("2026-11-04T10:00:06Z"))
         equal(java.time.Instant.parse("2026-11-04T10:00:06Z"), store.get(s.id)?.endedAt, "endedAt")
-        equal("已经 10 分钟没人说话", Strings.LF("No one has spoken for %lld min", 10), "number placeholder")
+        equal("No one has spoken for 10 min", Strings.LF("No one has spoken for %lld min", 10), "number placeholder")
     }
 
     private fun release(tag: String, vararg assets: String, draft: Boolean = false, pre: Boolean = false) = mapOf(

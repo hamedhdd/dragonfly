@@ -18,6 +18,8 @@ struct ShareTests {
         let doc = ShareProjection.doc(try Self.session(), scope: .full, names: false)
         let want = try String(contentsOf: Self.fixtures.appendingPathComponent("share-doc.json"), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\"who\":\"对方\"", with: "\"who\":\"Them\"")
+            .replacingOccurrences(of: "\"who\":\"分享者\"", with: "\"who\":\"Sharer\"")
         #expect(String(decoding: ShareProjection.encode(doc), as: UTF8.self) == want)
     }
 
@@ -46,7 +48,7 @@ struct ShareTests {
             TranscriptLine(id: "v\(i)", t: Double(i), speaker: "them", src: "this is line number \(i)", dst: "第 \(i) 句话", srcLang: "en", dstLang: "zh", voice: i % 2 == 0 ? 3 : 7)
         }
         let d = ShareProjection.doc(s, scope: .full, names: false)
-        #expect(Set(d.lines.map(\.who)) == ["说话人 1", "说话人 2"])
+        #expect(Set(d.lines.map(\.who)) == ["Speaker 1", "Speaker 2"])
         let named = ShareProjection.doc(s, scope: .full, names: true)
         #expect(Set(named.lines.map(\.who)) == ["Emma", "Kenji"])
     }

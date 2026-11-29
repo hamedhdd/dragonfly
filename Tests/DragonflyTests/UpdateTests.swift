@@ -80,9 +80,9 @@ import Testing
 
     @MainActor @Test func checkedAgoWording() {
         #expect(Updates.checkedAgo(now.addingTimeInterval(-20), now: now) == L("checked now"))
-        #expect(Updates.checkedAgo(now.addingTimeInterval(-5 * 60), now: now) == L("5 分钟前查过"))
-        #expect(Updates.checkedAgo(now.addingTimeInterval(-2 * 3600 - 59), now: now) == L("2 小时前查过"))
-        #expect(Updates.checkedAgo(now.addingTimeInterval(-3 * 86_400), now: now) == L("3 天前查过"))
+        #expect(Updates.checkedAgo(now.addingTimeInterval(-5 * 60), now: now) == L("checked 5 min ago"))
+        #expect(Updates.checkedAgo(now.addingTimeInterval(-2 * 3600 - 59), now: now) == L("checked 2 h ago"))
+        #expect(Updates.checkedAgo(now.addingTimeInterval(-3 * 86_400), now: now) == L("checked 3 days ago"))
     }
 
     /// One notification per version, and none while a meeting or speaking is on.

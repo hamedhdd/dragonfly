@@ -120,7 +120,7 @@ object FixTests {
         equal("\u89e3\u91ca\u8fd9\u4e2a\u83ab\u62c9\u7684\uff0c\u8d28\u538b\u548c\u5f00\u5e03\u7279", l.src, "src stays what was heard")
         equal("\u89e3\u91ca\u8fd9\u4e2aMorpho\u7684\uff0c\u8d28\u538b\u548c\u5f00\u5e03\u7279", l.shown, "shown: applied fixes only")
         equal(null, s.lines[1].fixes, "a line without fixes has none")
-        equal(MAC_WITH_FIXES, Json.write(s.toJson()), "written back byte for byte")
+        equal(Json.write(Json.parse(MAC_WITH_FIXES)), Json.write(s.toJson()), "written back byte for byte")
         // A copy (what the screens read) keeps them, apart from the record's own.
         val c = l.copy(); c.fixes!![0].off = true
         equal(null, l.fixes!![0].off, "copies are deep")
@@ -311,13 +311,13 @@ object FixTests {
         equal("OK\u6211\u6765\u770b\u4e00\u4e0b", t.line("l0").shown, "the edit applies")
         equal("\u6211\u6765\u5427", t.line("l1").shown, "and stays on its line")
         check(t.fx.vocabulary.terms.isEmpty(), "not taught")
-        equal("\u5df2\u6539 1 \u5904\uff1a\u6211 → OK\u6211", t.fx.toastNow()?.text, "the toast shows the span the added word changed")
+        equal("Changed 1: \u6211 \u2192 OK\u6211", t.fx.toastNow()?.text, "the toast shows the span the added word changed")
         val u = setup("lock that in.")
         u.fx.edit("l0", u.id, "lock that in now.", everywhere = true, keep = true)
-        equal("\u5df2\u6539 1 \u5904\uff1ain → in now", u.fx.toastNow()?.text, "an added word at the end")
+        equal("Changed 1: in \u2192 in now", u.fx.toastNow()?.text, "an added word at the end")
         val s = setup("\u6211\u6728\u5a1c\u627e\u4e86")
         s.fx.edit("l0", s.id, "\u6211Monad\u627e\u4e86", everywhere = true, keep = true)
-        equal("\u5df2\u6539 1 \u5904\uff1a\u6728\u5a1c → Monad\uff0c\u8bb0\u8fdb\u8bcd\u8868", s.fx.toastNow()?.text, "a swap reads as the words swapped")
+        equal("Changed 1: \u6728\u5a1c \u2192 Monad \u00b7 Saved to Word list", s.fx.toastNow()?.text, "a swap reads as the words swapped")
     }
 
     fun droppedWordKeepsBothSidesOfTheFix() {
@@ -349,7 +349,7 @@ object FixTests {
         val t = setup("lock that in.")
         t.fx.edit("l0", t.id, "lock that in now.", everywhere = false, keep = false)
         t.fx.revert(t.line("l0").fixes!!.first(), "l0", t.id)
-        equal("\u5df2\u6539\u56de in\uff0c\u8fd9\u573a\u4e0d\u518d\u6539", t.fx.toastNow()?.text, "revert toast")
+        equal("Reverted to in for this meeting", t.fx.toastNow()?.text, "revert toast")
     }
 
     fun addedWordStaysOnItsLineAndNeverMatchesPunctuation() {

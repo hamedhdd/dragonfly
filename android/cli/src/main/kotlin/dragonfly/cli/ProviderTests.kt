@@ -586,7 +586,7 @@ object ProviderTests {
         equal("key", ListenEngine.problem(AIException(AIException.Kind.Http, 400), "ZenMux").first, "a deaf model is a settings problem")
         check(ListenEngine.problem(AIException(AIException.Kind.Network), "ZenMux").second!!.contains("ZenMux"), "named")
         equal("network" to "Subtitles and notes wait for Google Gemini · they resume once it's back", ListenEngine.problem(AIException(AIException.Kind.Timeout), "Google Gemini"), "what waits and that it goes on")
-        equal(null, ListenEngine.problem(AIException(AIException.Kind.Http, 400), "Google Gemini").first, "Gemini's text 400 isn't the hear model")
+        equal("key", ListenEngine.problem(AIException(AIException.Kind.Http, 400), "Google Gemini").first, "Gemini's 400 is a model/settings problem")
         equal("busy" to "ZenMux has a temporary error (HTTP 502). Try again shortly.", ListenEngine.problem(AIException(AIException.Kind.Http, 502), "ZenMux"), "a 5xx is the service's trouble")
         equal("busy" to "Google Gemini has a temporary error (HTTP 503). Try again shortly.", ListenEngine.problem(AIException(AIException.Kind.Http, 503), "Google Gemini"), "Gemini's 503 too")
     }

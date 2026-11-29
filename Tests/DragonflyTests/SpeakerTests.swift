@@ -71,7 +71,7 @@ import Testing
 
     @Test func exportNamesFollowNumbers() {
         let l = line(3, 1)
-        #expect(TranscriptExport.speakerName(l, ["l3": 2]) == L("说话人 2"))
+        #expect(TranscriptExport.speakerName(l, ["l3": 2]) == L("Speaker 2"))
         #expect(TranscriptExport.speakerName(l) == L("Them"))
         #expect(TranscriptExport.speakerName(line(4, nil, me: true), ["l4": 1]) == L("You · interpreted"))
     }
@@ -96,7 +96,7 @@ import Testing
         let s = named(["4": "George", "7": "Nobody"])
         #expect(SpeakerLabels.names(s) == [2: "George"])
         #expect(SpeakerLabels.label(2, SpeakerLabels.names(s)) == "George")
-        #expect(SpeakerLabels.label(1, SpeakerLabels.names(s)) == L("说话人 1"))
+        #expect(SpeakerLabels.label(1, SpeakerLabels.names(s)) == L("Speaker 1"))
         #expect(TranscriptExport.speakerName(s.lines[5], SpeakerLabels.numbers(s.lines), SpeakerLabels.names(s)) == "George")
         #expect(SpeakerLabels.names(named(nil)).isEmpty)
     }
@@ -104,9 +104,9 @@ import Testing
     @Test func nameGuessPromptAndParse() {
         let s = named(nil)
         let content = SpeakerNameGuess.content(s) ?? ""
-        #expect(content.contains("[L1 00:00 说话人1] a full line"))
-        #expect(content.contains("[L6 00:05 说话人2] a full line"))
-        #expect(content.contains("[L11 00:10 你] a full line"))
+        #expect(content.contains("[L1 00:00 Speaker 1] a full line"))
+        #expect(content.contains("[L6 00:05 Speaker 2] a full line"))
+        #expect(content.contains("[L11 00:10 You] a full line"))
         let reply = #"{"speakers": [{"speaker": 2, "name": " George ", "evidence": "L6"}, {"speaker": 7, "name": "X"}, {"speaker": 1, "name": ""}]}"#
         let g = SpeakerNameGuess.parse(reply, s)
         #expect(g == [4: VoiceGuess(name: "George", evidence: "00:05 “a full line”")])

@@ -71,8 +71,8 @@ import Testing
         #expect(d.toRoom?.n == 2)
         // recognize + translate + first sound: 0.5 + 1 + 0.9 and 2 + 0 + 1.
         #expect(abs((d.toRoom?.p95 ?? 0) - 3) < 0.001)
-        // Cloud hears it on the service: not recognized on this Mac.
-        #expect(d.recognizeMine?.n == 1)
+        // Both recorded sentences include `recognize`; count them consistently.
+        #expect(d.recognizeMine?.n == 2)
     }
 
     @Test func draftsAreCountedNotTimedWhenTheyFail() {

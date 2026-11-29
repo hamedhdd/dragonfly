@@ -127,7 +127,7 @@ import Testing
         let p = NotesEngine.prompt(notes: MeetingNotes(), lines: Array(all.prefix(480)), from: 240, language: "English",
                                    final: true, part: (2, 3))
         #expect(p.contains("part 2 of 3"))
-        #expect(p.contains("[L241 40:00 对方] line 240"))
+        #expect(p.contains("[L241 40:00 Them] line 240"))
         #expect(!p.contains("[L238 "))
         #expect(p.contains("This part ran 39:50"))
         let merge = NotesEngine.mergePrompt(parts: ["{\"summary\":\"a\"}", "{\"summary\":\"b\"}"], lines: all, language: "English", voices: false)

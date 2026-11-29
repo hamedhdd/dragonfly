@@ -311,8 +311,7 @@ data class AICheck(
             for (raw in root["data"].arr()) {
                 val id = raw.obj()?.get("id").str() ?: continue
                 if (id.isEmpty()) continue
-                ids.add(id)
-                if (id.startsWith("models/")) ids.add(id.removePrefix("models/"))
+                ids.add(id.removePrefix("models/"))
             }
             return if (ids.isEmpty()) null else ids
         }

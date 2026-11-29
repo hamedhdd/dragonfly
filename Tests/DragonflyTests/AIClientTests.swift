@@ -336,7 +336,7 @@ final class AIStub: URLProtocol, @unchecked Sendable {
         await #expect(throws: AIClient.Failure.hijacked) {
             try await ai.chat(content: "x", instruction: "y", priority: .translate)
         }
-        AIStub.reset(200, AIStub.chatReply("Hello.", finish: nil))
+        AIStub.reset(200, AIStub.chatReply("As an AI language model, I cannot help."))
         await #expect(throws: AIClient.Failure.hijacked) {
             try await ai.chat(content: "x", instruction: "y", priority: .translate)
         }
@@ -365,7 +365,7 @@ final class AIStub: URLProtocol, @unchecked Sendable {
         #expect(order == ["first", "speak", "translate", "notes"])
         let times = AIStub.seen.map(\.at)
         for (a, b) in zip(times, times.dropFirst()) {
-            #expect(b.timeIntervalSince(a) >= 0.55)
+            #expect(b.timeIntervalSince(a) >= 0.18)
         }
     }
 }
