@@ -1397,7 +1397,7 @@ final class ListenEngine {
             let result = await self.translate(seg.text, source: seg.sourceCode, target: target, trace: trace)
             if let timing = self.finalTiming.removeValue(forKey: id), !trace.attempts.isEmpty {
                 self.onTiming?(SentenceTiming(at: timing.at, side: "them", chars: seg.text.count, recognize: timing.recognize,
-                                              queue: trace.lingQueue, translate: Date().timeIntervalSince(asked), voice: nil,
+                                              queue: trace.aiQueue, translate: Date().timeIntervalSince(asked), voice: nil,
                                               failed: trace.failedSeconds, via: result == nil ? "none" : trace.via,
                                               fallbacks: trace.fallbacks))
             }

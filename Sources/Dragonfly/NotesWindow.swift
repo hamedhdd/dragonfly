@@ -1027,7 +1027,7 @@ struct NotesWindowView: View {
         var parts: [String] = []
         if c.topics > 0 { parts.append(L("\(c.topics) topics")) }
         if c.points > 0 { parts.append(L("\(c.points) points")) }
-        return L("New: ") + parts.joined(separator: uiIsChinese ? "、" : ", ")
+        return L("New: ") + parts.joined(separator: ", ")
     }
 
     private var span: String {

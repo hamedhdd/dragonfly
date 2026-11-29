@@ -79,7 +79,7 @@ enum RecordList {
                          "es": L("Spanish"), "fr": L("French"), "de": L("German"), "pt": L("Portuguese")]
             guard let n = names[c] else { return c.uppercased() }
             guard short else { return n }
-            return uiIsChinese ? String(n.prefix(1)) : c == "zh-TW" ? "ZH-TW" : String(c.prefix(2)).uppercased()
+            return c == "zh-TW" ? "ZH-TW" : String(c.prefix(2)).uppercased()
         }
         return "\(name(p[0])) → \(name(p[1]))"
     }

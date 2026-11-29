@@ -318,7 +318,7 @@ final class AppSettings: ObservableObject {
         talkKey = Shortcut(stored: defaults.string(forKey: "talkKey")) ?? .defaultTalk
         toggleKey = Shortcut(stored: defaults.string(forKey: "toggleKey")) ?? .defaultToggle
         aiModel = defaults.string(forKey: "aiModel") ?? AIProvider.gemini.textModels[0].id
-        aiProvider = AIProvider.named(defaults.string(forKey: "aiProvider")).id.rawValue
+        aiProvider = AIProvider.named(defaults.string(forKey: "aiProvider") ?? AIProvider.gemini.id.rawValue).id.rawValue
         var savedModels = defaults.dictionary(forKey: "aiModels") as? [String: String] ?? [:]
         if let g = savedModels["gemini"] { savedModels["gemini"] = AIProvider.migrateGeminiModel(g) }
         aiModels = savedModels

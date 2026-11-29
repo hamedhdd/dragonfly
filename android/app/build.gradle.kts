@@ -42,9 +42,12 @@ android {
         ndkBuild { path = file("src/main/jni/Android.mk") }
     }
 
+    // Speaker recognition weights must remain uncompressed in the APK.
+    androidResources { noCompress += "bin" }
+
     sourceSets {
         getByName("main") {
-            assets.directories.add(copyStrings.map { it.destinationDir.path })
+            assets.directories.add(layout.buildDirectory.dir("generated/dragonflyAssets").get().asFile.path)
         }
     }
 
@@ -93,3 +96,5 @@ kotlin {
 dependencies {
     implementation(project(":core"))
 }
+
+tasks.named("preBuild") { dependsOn(copyStrings) }

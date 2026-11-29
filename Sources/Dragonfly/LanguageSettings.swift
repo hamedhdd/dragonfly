@@ -56,17 +56,8 @@ struct LanguageSettings: View {
     /// Them English → · / → Them English
     private var route: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // English runs wider than the card: the notes get a line of their own.
-            if uiIsChinese {
-                HStack(spacing: 8) {
-                    heardRoute
-                    Text("·").foregroundStyle(Color(white: 0.55))
-                    notesRoute
-                }
-            } else {
-                HStack(spacing: 8) { heardRoute }
-                HStack(spacing: 8) { label(""); notesRoute }
-            }
+            HStack(spacing: 8) { heardRoute }
+            HStack(spacing: 8) { label(""); notesRoute }
             HStack(spacing: 8) {
                 label(L("You say"))
                 chip(settings.speakFromLang.name, accent: false)
@@ -98,7 +89,7 @@ struct LanguageSettings: View {
     }
 
     private func label(_ t: String) -> some View {
-        Text(t).font(.system(size: 13)).foregroundStyle(Color(white: 0.72)).frame(width: uiIsChinese ? 46 : 64, alignment: .leading)
+        Text(t).font(.system(size: 13)).foregroundStyle(Color(white: 0.72)).frame(width: 64, alignment: .leading)
     }
 
     private func chip(_ t: String, accent: Bool) -> some View {

@@ -107,7 +107,7 @@ struct ChoiceRow: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Text(label).font(.system(size: 12)).foregroundStyle(Palette.secondary).frame(width: uiIsChinese ? 44 : 72, alignment: .leading)
+                Text(label).font(.system(size: 12)).foregroundStyle(Palette.secondary).frame(width: 72, alignment: .leading)
                 Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                 if let badge {
                     Text(badge)
@@ -233,7 +233,7 @@ struct MenuPanelView: View {
                 ChoiceRow(label: L("Translate to"),
                           value: targetName(model.listen.resolvedTarget),
                           // "Follow system" leaves no room for the language name in the panel.
-                          badge: settings.target == "system" ? (uiIsChinese ? L("Follow system") : L("System")) : nil,
+                          badge: settings.target == "system" ? L("System") : nil,
                           compact: true, options: targetOptions) {
                     model.targetSelection = $0
                 }
@@ -378,11 +378,11 @@ extension MenuPanelView {
             switch settings.displayMode {
             case "bar":
                 cardRow(L("Appears")) {
-                    overlayAutoSegments(model: model, fill: uiIsChinese, track: Palette.line).frame(width: uiIsChinese ? segmentWidth : nil)
+                    overlayAutoSegments(model: model, fill: false, track: Palette.line)
                 }
                 if settings.overlayAuto {
                     cardRow(L("Tuck away after quiet for")) {
-                        hideAfterSegments(settings: settings, fill: uiIsChinese, track: Palette.line).frame(width: uiIsChinese ? segmentWidth : nil)
+                        hideAfterSegments(settings: settings, fill: false, track: Palette.line)
                     }
                 }
             case "none":
