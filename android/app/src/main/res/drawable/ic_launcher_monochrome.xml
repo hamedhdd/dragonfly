@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome Dragonfly silhouette for themed adaptive icons (fits within the 72dp safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="24" android:scaleX="0.6" android:scaleY="0.6">
+        <!-- Head -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M50,14a6,6 0 1,1 0,12a6,6 0 1,1 0,-12z" />
+        <!-- Thorax & slender abdomen -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M45.5,28C45.5,25.5 47.5,24 50,24C52.5,24 54.5,25.5 54.5,28L53.2,48L51.8,86C51.7,88 50.9,89 50,89C49.1,89 48.3,88 48.2,86L46.8,48Z" />
+        <!-- Upper wings (left & right) -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M46,34C32,26 15,23 9,28C5,31.5 9,38 22,40C33,41.5 42,40 46,39Z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M54,34C68,26 85,23 91,28C95,31.5 91,38 78,40C67,41.5 58,40 54,39Z" />
+        <!-- Lower wings (left & right) -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M46.5,41C35,42 20,46 16,52C13.5,55.5 18,60 28,57C37,54.5 43.5,49 46.8,46Z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M53.5,41C65,42 80,46 84,52C86.5,55.5 82,60 72,57C63,54.5 56.5,49 53.2,46Z" />
+    </group>
+</vector>

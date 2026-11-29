@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Key files stay on this phone only, never in cloud backups or device transfers. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="ai-key-gemini" />
+        <exclude domain="file" path="ai-key-parspack" />
+        <exclude domain="file" path="ai-key-openrouter" />
+        <exclude domain="file" path="ai-key-zenmux" />
+        <exclude domain="file" path="ai-key-custom" />
+        <exclude domain="file" path="ai-key-notes" />
+        <exclude domain="file" path="share-device.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="ai-key-gemini" />
+        <exclude domain="file" path="ai-key-parspack" />
+        <exclude domain="file" path="ai-key-openrouter" />
+        <exclude domain="file" path="ai-key-zenmux" />
+        <exclude domain="file" path="ai-key-custom" />
+        <exclude domain="file" path="ai-key-notes" />
+        <exclude domain="file" path="share-device.json" />
+    </device-transfer>
+</data-extraction-rules>

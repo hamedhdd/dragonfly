@@ -1,0 +1,37 @@
+# Mac sources compiled into the iOS app as they are (one module, so no `public`).
+# Keep these free of AppKit and of Mac-only APIs. Guard what needs AppKit with #if os(macOS), and what
+# needs the rest of the Mac app with #if !DRAGONFLY_IOS (the iOS build sets it). ios/scripts/typecheck.sh checks.
+Sources/Dragonfly/AIClient.swift
+Sources/Dragonfly/AIProviders.swift
+Sources/Dragonfly/AICheck.swift
+Sources/Dragonfly/Notes.swift
+Sources/Dragonfly/HeardText.swift
+Sources/Dragonfly/MeetingEnd.swift
+Sources/Dragonfly/Localization.swift
+Sources/Dragonfly/Voices.swift
+Sources/Dragonfly/SessionStore.swift
+Sources/Dragonfly/Correction.swift
+Sources/Dragonfly/Vocabulary.swift
+Sources/Dragonfly/LiveFixes.swift
+Sources/Dragonfly/SpeakerID.swift
+Sources/Dragonfly/AudioFiles.swift
+Sources/Dragonfly/Translator.swift
+Sources/Dragonfly/Diagnostics.swift
+Sources/Dragonfly/RecordList.swift
+Sources/Dragonfly/Languages.swift
+Sources/Dragonfly/Recognition.swift
+Sources/Dragonfly/LanguageDetector.swift
+Sources/Dragonfly/CloudHearing.swift
+Sources/Dragonfly/SoundKind.swift
+Sources/Dragonfly/SpeakerProfiles.swift
+Sources/Dragonfly/FileImport.swift
+Sources/Dragonfly/ShareProjection.swift
+Sources/Dragonfly/ShareClient.swift
+Sources/Dragonfly/FolderExport.swift
+Sources/Dragonfly/RichCopy.swift
+Sources/Dragonfly/NotesEditing.swift
+Sources/Dragonfly/SpeakerEnrollment.swift
+Sources/Dragonfly/HandsFree.swift
+Sources/Dragonfly/TranscriptSearch.swift
+Sources/Dragonfly/ModelProblem.swift
+Sources/Dragonfly/RecordRefiner.swift

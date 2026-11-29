@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug build only (applicationId ends in .dev). Lets scripts/dragonflyctl.sh drive the app
+         through adb during development and testing; never compiled into release builds. -->
+    <application>
+        <receiver
+            android:name=".DebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="ir.silversky.dragonfly.dev.DEBUG" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

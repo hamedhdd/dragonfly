@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Dragonfly
+Name[fa]=سنجاقک
+Name[fr]=Dragonfly
+Comment=Live translated subtitles and meeting notes for what your computer plays
+Comment[fa]=زیرنویس زنده دو‌زبانه و خلاصه هوشمند جلسات
+Comment[fr]=Sous-titres traduits en direct et notes de réunion pour l'audio de votre ordinateur
+Exec=@BIN@
+Icon=dragonfly
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=Dragonfly
+StartupNotify=false

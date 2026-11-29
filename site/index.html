@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="{{t.html_lang}}" dir="{{t.dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{t.home_title}}</title>
+<meta name="description" content="{{t.home_desc}}">
+<link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG}}
+<link rel="icon" href="{{ROOT}}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ROOT}}icon.png">
+<link rel="alternate" type="application/atom+xml" title="{{t.feed_title}}" href="{{SITE}}feed.xml">
+<meta name="theme-color" content="#F5F7FA">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dragonfly">
+<meta property="og:title" content="{{t.og_title}}">
+<meta property="og:description" content="{{t.og_desc}}">
+<meta property="og:url" content="{{CANONICAL}}">
+<meta property="og:image" content="{{OG_IMAGE}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{t.og_title}}">
+<meta property="og:locale" content="{{t.og_locale}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{FONTS}}">
+<link rel="stylesheet" href="{{ROOT}}style.css?v={{REV}}">
+<script type="application/ld+json">{{JSONLD}}</script>
+<script type="application/ld+json">{{FAQLD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main>
+  <section class="wrap hero" id="top">
+    <div class="hero-grid">
+      <h1>{{t.slogan}}</h1>
+      <div class="hero-right">
+        <p class="sub">{{t.sub}}</p>
+        <div class="ctas desk" id="download">
+          <a class="btn btn-accent" href="{{DOWNLOAD}}" data-dl>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg>
+            {{t.dl_primary}}
+          </a>
+          <a class="btn btn-light" href="{{HOME}}start/">{{t.how_to_start}}</a>
+        </div>
+        <div class="meta-row desk">
+          <span class="tabular">{{t.version}} {{VERSION}}</span>
+          <a href="{{CHANGELOG}}">{{t.whats_new}}</a>
+          <a href="{{DOWNLOAD_PAGE}}">{{t.all_downloads}}</a>
+          <a href="{{REPO}}">{{t.view_source}}</a>
+        </div>
+      </div>
+    </div>
+    <div class="hero-platforms desk" aria-label="{{t.platforms_label}}">
+      <span>Windows</span>
+      <span>macOS</span>
+      <span>Linux</span>
+      <span>Android</span>
+      <span>iOS</span>
+      <span>{{t.offline_chip}}</span>
+    </div>
+    <div class="sendcard phone">
+      <div class="head">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        {{t.send_head}}
+      </div>
+      <p>{{t.send_text}}</p>
+      <button class="btn btn-dark" type="button" data-send>{{t.send_btn}}</button>
+    </div>
+  </section>
+
+  <section class="wrap stage" aria-label="{{t.demo_label}}">
+    <div class="stage-row">
+      <div class="window" data-sample='{{SAMPLE_JSON}}'>
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="title">{{t.win_title}}</span>
+          <button class="listen" type="button" data-stop="{{t.listen_stop}}" aria-pressed="false" hidden>
+            <svg class="play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+            <svg class="stop" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span class="tabular">{{t.listen}} · {{SAMPLE_LEN}}</span>
+          </button>
+          <span class="live">{{t.live_label}}</span>
+        </div>
+        <div class="screen" aria-hidden="true">
+          <i class="progress"></i>
+          <div class="tiles">
+            <div class="tile"><b>{{t.person1_initial}}</b><span>{{t.person1}}</span><em><i></i><i></i><i></i></em></div>
+            <div class="tile"><b>{{t.person2_initial}}</b><span>{{t.person2}}</span><em><i></i><i></i><i></i></em></div>
+          </div>
+          <div class="subbar"><div class="lines">
+            <div class="cap"><div class="src-line"><span class="dot dot-live"></span><span>{{t.cap1_src}}</span></div><div class="dst-line">{{t.cap1_dst}}</div></div>
+            <div class="cap"><div class="src-line"><span class="dot dot-live"></span><span>{{t.cap2_src}}</span></div><div class="dst-line">{{t.cap2_dst}}</div></div>
+            <div class="cap"><div class="src-line"><span class="dot dot-live"></span><span>{{t.cap3_src}}</span></div><div class="dst-line">{{t.cap3_dst}}</div></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card notes-card">
+          <div class="head">{{t.notes_head}}<span class="updating">{{t.updating}}</span></div>
+          <div class="nt">
+            <div class="q">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7.5l3.6 8.6M17 7.5l-3.6 8.6" stroke-dasharray="2 2.4"/></svg>
+              <b>{{t.n_why}}</b>
+              <span>{{t.fb_kind}}</span>
+            </div>
+            <div class="bones">
+              <div class="br"><b>{{t.fb1}}</b>{{t.fb1d}}</div>
+              <div class="br"><b>{{t.fb2}}</b>{{t.fb2d}}</div>
+              <div class="br"><b>{{t.fb3}}</b>{{t.fb3d}}</div>
+              <div class="br weak"><b>{{t.fb4}}</b>{{t.fb4d}}</div>
+            </div>
+            <div class="hint">{{t.fb_hint}}</div>
+          </div>
+          <div class="nt items">
+            <div><b>{{t.n_decision}}</b><span>{{t.n_decision_text}}</span></div>
+            <div><b>{{t.n_todo}}</b><span>{{t.n_todo_text}}</span><span class="who">{{t.person2}}</span></div>
+          </div>
+        </div>
+        <div class="card speak-card">
+          <span>{{t.speak_hold}}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+  // Interactive sample playback: plays the real English clip and streams original + translated subtitles turn by turn.
+  (function () {
+    var w = document.querySelector('.window[data-sample]'), s = JSON.parse(w.dataset.sample);
+    var btn = w.querySelector('.listen'), label = btn.querySelector('span').textContent, bar = w.querySelector('.progress');
+    var tiles = w.querySelectorAll('.tile'), caps = w.querySelectorAll('.cap'), audio = null, raf = 0;
+    var LAG = 0.6;
+    var lines = [].map.call(caps, function (c) {
+      var src = c.querySelector('.src-line span:last-child').firstChild, dst = c.querySelector('.dst-line').firstChild;
+      return { src: src, dst: dst, full: [src.nodeValue, dst.nodeValue] };
+    });
+    btn.hidden = false;
+    function mark(list, i) { list.forEach(function (el, j) { el.classList.toggle('on', j === i); }); }
+    function part(text, p) {
+      var units = text.split(/(?=\s)/);
+      return units.slice(0, Math.ceil(units.length * Math.max(0, Math.min(1, p)))).join('');
+    }
+    function reveal(t) {
+      s.turns.forEach(function (turn, i) {
+        var l = lines[i], d = turn[2] - turn[1];
+        l.src.nodeValue = t === null ? l.full[0] : part(l.full[0], (t - turn[1]) / d);
+        l.dst.nodeValue = t === null ? l.full[1] : part(l.full[1], (t - turn[1] - LAG) / (d - LAG + 0.1));
+      });
+    }
+    function frame() {
+      var t = audio.currentTime, talk = -1, cap = 0;
+      s.turns.forEach(function (turn, i) { if (t >= turn[1]) cap = i; if (t >= turn[1] && t < turn[2]) talk = turn[0]; });
+      mark(tiles, talk); mark(caps, cap); reveal(t);
+      bar.style.width = Math.min(100, t / s.len * 100) + '%';
+      raf = requestAnimationFrame(frame);
+    }
+    function stop() {
+      cancelAnimationFrame(raf);
+      if (audio) { audio.pause(); audio = null; }
+      w.classList.remove('playing'); mark(tiles, -1); mark(caps, -1); reveal(null);
+      bar.style.width = '0%';
+      btn.querySelector('span').textContent = label; btn.setAttribute('aria-pressed', 'false');
+    }
+    btn.addEventListener('click', function () {
+      if (audio) { stop(); return; }
+      var a = audio = new Audio(s.src);
+      a.addEventListener('ended', function () { setTimeout(function () { if (audio === a) stop(); }, 1200); });
+      audio.play().then(function () {
+        w.classList.add('playing'); frame();
+        btn.querySelector('span').textContent = btn.dataset.stop; btn.setAttribute('aria-pressed', 'true');
+      }, stop);
+    });
+  })();
+  </script>
+
+  <section class="works" aria-labelledby="works-t">
+    <div class="wrap">
+      <p id="works-t">{{t.works}}</p>
+      <ul class="app-list">{{APPS}}</ul>
+    </div>
+  </section>
+
+  <section class="wrap section" id="engines" aria-labelledby="engines-t">
+    <div class="section-head">
+      <h2 id="engines-t">{{t.eng_h}}</h2>
+      <p>{{t.eng_p}}</p>
+    </div>
+    <div class="providers-grid">
+      <article class="card prov-card featured">
+        <div class="prov-head"><h3>{{t.eng1_h}}</h3><span class="prov-badge">{{t.eng1_tag}}</span></div>
+        <p>{{t.eng1_p}}</p>
+        <div class="prov-meta">{{t.eng1_meta}}</div>
+      </article>
+      <article class="card prov-card">
+        <div class="prov-head"><h3>{{t.eng2_h}}</h3><span class="prov-badge">{{t.eng2_tag}}</span></div>
+        <p>{{t.eng2_p}}</p>
+        <div class="prov-meta">{{t.eng2_meta}}</div>
+      </article>
+      <article class="card prov-card">
+        <div class="prov-head"><h3>{{t.eng3_h}}</h3><span class="prov-badge offline">{{t.eng3_tag}}</span></div>
+        <p>{{t.eng3_p}}</p>
+        <div class="prov-meta">{{t.eng3_meta}}</div>
+      </article>
+    </div>
+    <p class="prov-footer">{{t.eng_more}} <a href="{{HOME}}start/">{{t.how_to_start}}</a></p>
+  </section>
+
+  <section class="wrap section" id="why" aria-labelledby="why-t">
+    <div class="section-head">
+      <h2 id="why-t">{{t.why_h}}</h2>
+      <p>{{t.why_lead}}</p>
+    </div>
+    <div class="compare-grid">
+      <div class="card compare"><h3>{{t.c1_h}}</h3><div class="row"><b>{{t.builtin}}</b><span>{{t.c1_b}}</span></div><div class="row us"><b>{{t.us}}</b><span>{{t.c1_u}}</span></div></div>
+      <div class="card compare"><h3>{{t.c2_h}}</h3><div class="row"><b>{{t.builtin}}</b><span>{{t.c2_b}}</span></div><div class="row us"><b>{{t.us}}</b><span>{{t.c2_u}}</span></div></div>
+      <div class="card compare"><h3>{{t.c3_h}}</h3><div class="row"><b>{{t.builtin}}</b><span>{{t.c3_b}}</span></div><div class="row us"><b>{{t.us}}</b><span>{{t.c3_u}}</span></div></div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="how" aria-label="{{t.how_label}}">
+    <div class="verbs-grid">
+      <article class="card verb" id="subtitles">
+        <span class="verb-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h6M7 16h10"/></svg></span>
+        <h3>{{t.v1_h}}</h3>
+        <p>{{t.v1_p}}</p>
+      </article>
+      <article class="card verb" id="interpreting">
+        <span class="verb-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span>
+        <h3>{{t.v2_h}}</h3>
+        <p>{{t.v2_p}}</p>
+        <a class="more" href="#speak">{{t.sp_more}}</a>
+      </article>
+      <article class="card verb" id="notes">
+        <span class="verb-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></span>
+        <h3>{{t.v3_h}}</h3>
+        <p>{{t.v3_p}}</p>
+        <a class="more" href="#records">{{t.rec_more}}</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap section" id="speak" aria-labelledby="speak-t">
+    <div class="section-head">
+      <h2 id="speak-t">{{t.sp_h}}</h2>
+      <p>{{t.sp_p}}</p>
+    </div>
+    <div class="sp" data-speak='{{SPEAK_JSON}}'>
+      <div class="sp-call" aria-hidden="true">
+        <div class="bar"><span>{{t.win_title}}</span><span class="mic">{{t.sp_mic}}</span></div>
+        <div class="sp-tiles">
+          <div class="sp-people">
+            <div class="pt"><b>{{t.person1_initial}}</b><span>{{t.person1}}</span></div>
+            <div class="pt"><b>{{t.person2_initial}}</b><span>{{t.person2}}</span></div>
+          </div>
+          <div class="you">
+            <div class="you-head"><b>{{t.sp_you}}</b><span class="state">{{t.sp_l3}}</span></div>
+            <span class="said">{{t.sp_said}}</span>
+            <span class="heard">{{t.sp_heard}}</span>
+          </div>
+        </div>
+      </div>
+      <ol class="card sp-steps">
+        <li><span>{{t.sp_s1}}</span><div><kbd>{{t.sp_key}}</kbd></div></li>
+        <li><span>{{t.sp_s2}}</span><strong>{{t.sp_said}}</strong></li>
+        <li><span>{{t.sp_s3}}</span><strong>{{t.sp_heard}}</strong></li>
+        <li><span>{{t.sp_s4}}</span><div>{{t.sp_s4_p}}</div></li>
+        <li class="play"><button class="listen" type="button" hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>{{t.sp_listen}}</button></li>
+      </ol>
+    </div>
+  </section>
+  <script>
+  (function () {
+    var sp = document.querySelector('.sp[data-speak]'), s = JSON.parse(sp.dataset.speak), btn = sp.querySelector('.listen'), audio = null;
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      if (audio) { audio.pause(); audio.currentTime = 0; }
+      audio = new Audio(s.src);
+      audio.play().catch(function () {});
+    });
+  })();
+  </script>
+
+  <section class="wrap section" id="records" aria-labelledby="records-t">
+    <div class="section-head">
+      <h2 id="records-t">{{t.rec_h}}</h2>
+      <p>{{t.rec_p}}</p>
+    </div>
+    <div class="card paper">
+      <svg class="link" aria-hidden="true"><path/></svg>
+      <div class="paper-top">
+        <div><div class="meta">{{t.rec_meta}}</div><div class="name">{{t.rec_title}}</div></div>
+        <span class="formats"><span>Markdown</span><span>Word</span><span>SRT</span></span>
+      </div>
+      <div class="paper-body">
+        <div class="notes-col">
+          <div class="concl">
+            <small>{{t.n_decision}}</small>
+            <div data-k="1"><b class="n">1</b><span>{{t.rec_c1}}</span></div>
+            <div data-k="3"><b class="n">2</b><span>{{t.rec_c2}}</span></div>
+          </div>
+          <div class="fish">
+            <div class="q"><b>{{t.n_why}}</b><span>{{t.fb_kind}}</span></div>
+            <div class="bones">
+              <div class="br"><b>{{t.fb1}}</b>{{t.fb1d}}</div>
+              <div class="br" data-k="2"><b>{{t.fb2}}</b>{{t.fb2d}}</div>
+              <div class="br"><b>{{t.fb3}}</b>{{t.fb3d}}</div>
+              <div class="br weak"><b>{{t.fb4}}</b>{{t.fb4d}}</div>
+            </div>
+          </div>
+        </div>
+        <div class="quotes">
+          <small>{{t.rec_quotes}}</small>
+          <div data-k="1"><span class="at">00:03</span><span class="src">{{t.cap2_src}}</span><span class="dst">{{t.cap2_dst}}</span></div>
+          <div data-k="2"><span class="at">02:10</span><span class="src">{{t.rec_q2_src}}</span><span class="dst">{{t.rec_q2_dst}}</span></div>
+          <div data-k="3"><span class="at">04:10</span><span class="src">{{t.rec_q3_src}}</span><span class="dst">{{t.rec_q3_dst}}</span></div>
+          <p class="hint">{{t.rec_hint}}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script>
+  // Traceability highlighter between decisions and source quotes (LTR & RTL safe).
+  (function () {
+    var paper = document.querySelector('.paper'), svg = paper.querySelector('.link'), path = svg.querySelector('path');
+    var items = paper.querySelectorAll('[data-k]'), k = 1, timer = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function light(n) {
+      k = n;
+      items.forEach(function (el) { el.classList.toggle('lit', el.dataset.k == n); });
+      var a = paper.querySelector('.notes-col [data-k="' + n + '"]'), b = paper.querySelector('.quotes [data-k="' + n + '"]');
+      var p = paper.getBoundingClientRect(), ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      var x1, x2;
+      if (rb.left >= ra.right) { x1 = ra.right - p.left; x2 = rb.left - p.left - 4; }
+      else if (ra.left >= rb.right) { x1 = ra.left - p.left; x2 = rb.right - p.left + 4; }
+      else { path.removeAttribute('d'); return; }
+      var y1 = ra.top + ra.height / 2 - p.top, y2 = rb.top + rb.height / 2 - p.top, m = (x1 + x2) / 2;
+      path.setAttribute('d', 'M' + x1 + ' ' + y1 + 'C' + m + ' ' + y1 + ' ' + m + ' ' + y2 + ' ' + x2 + ' ' + y2);
+    }
+    function cycle() { clearInterval(timer); if (!still) timer = setInterval(function () { light(k % 3 + 1); }, 3200); }
+    items.forEach(function (el) {
+      el.addEventListener('mouseenter', function () { clearInterval(timer); light(+el.dataset.k); });
+      el.addEventListener('mouseleave', cycle);
+    });
+    addEventListener('resize', function () { light(k); });
+    light(1); cycle();
+  })();
+  </script>
+
+  <section class="wrap section" id="privacy" aria-labelledby="privacy-t">
+    <div class="section-head">
+      <h2 id="privacy-t">{{t.privacy_h}}</h2>
+      <a href="{{REPO}}">{{t.privacy_link}}</a>
+    </div>
+    <div class="three-grid">
+      <div class="card info-card"><small>{{t.p1_small}}</small><h3>{{t.p1_h}}</h3><p>{{t.p1_p}}</p></div>
+      <div class="card info-card"><small>{{t.p2_small}}</small><h3>{{t.p2_h}}</h3><p>{{t.p2_p}}</p></div>
+      <div class="card info-card"><small>{{t.p3_small}}</small><h3>{{t.p3_h}}</h3><p>{{t.p3_p}}</p></div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="roadmap" aria-labelledby="roadmap-t">
+    <div class="section-head">
+      <div><h2 id="roadmap-t">{{t.road_h}}</h2><p>{{t.road_sub}}</p></div>
+      <a href="{{REPO}}/issues">{{t.road_link}}</a>
+    </div>
+    <div class="road-grid">
+      <div class="card road-col"><small class="now"><i></i>{{t.road_next}}</small><ol>{{ROAD_NEXT}}</ol></div>
+      <div class="card road-col"><small>{{t.road_later}}</small><ul>{{ROAD_LATER}}</ul></div>
+    </div>
+  </section>
+
+  <section class="wrap section faq" id="faq" aria-labelledby="faq-t">
+    <div class="faq-side">
+      <h2 id="faq-t">{{t.faq_h}}</h2>
+      <p>{{t.faq_sub}}</p>
+      <div class="card req-card">
+        <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>{{t.req_h}}</h3>
+        <dl>{{REQS}}</dl>
+        <p>{{t.req_how}}</p>
+      </div>
+      <a href="{{REPO}}/issues">{{t.faq_ask}}</a>
+    </div>
+    <div class="faq-list">{{FAQ}}</div>
+  </section>
+  <script>
+  function openFaq() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
+  openFaq(); addEventListener('hashchange', openFaq);
+  </script>
+
+{{LATEST_SECTION}}
+
+  <section class="wrap cta">
+    <div class="cta-box">
+      <img src="{{ROOT}}icon.png" alt="" width="64" height="64">
+      <div class="txt">
+        <h2>{{t.cta_h}}</h2>
+        <p>{{t.cta_p}}</p>
+      </div>
+      <a class="btn btn-cta desk" href="{{DOWNLOAD}}" data-dl>{{t.dl_primary}}</a>
+      <button class="btn btn-cta phone" type="button" data-send>{{t.send_btn}}</button>
+    </div>
+  </section>
+</main>
+{{FOOTER}}
+</body>
+</html>

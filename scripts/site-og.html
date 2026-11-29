@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Dragonfly Open Graph share cards (1200x630):
+     site-og.html?lang=en -> site/og.png
+     site-og.html?lang=fa -> site/og-fa.png (RTL)
+     site-og.html?lang=fr -> site/og-fr.png
+     Rendered via scripts/site-images.sh. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Vazirmatn:wght@400;500;600&amp;display=swap">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html[dir="rtl"] * { letter-spacing: 0 !important; }
+.card {
+  width: 1200px;
+  height: 630px;
+  padding: 56px 64px 64px;
+  background: #F5F7FA;
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  color: #111622;
+  display: flex;
+  gap: 44px;
+  position: relative;
+  overflow: hidden;
+}
+html[lang="fa"] .card { font-family: "Vazirmatn", "Instrument Sans", system-ui, sans-serif; }
+.left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.top { display: flex; align-items: center; gap: 16px; }
+.top img { width: 56px; height: 56px; border-radius: 14px; }
+.name { font-size: 32px; font-weight: 600; }
+.slogan { font-size: 52px; line-height: 1.08; font-weight: 500; letter-spacing: -0.025em; }
+.sub { margin-top: 16px; font-size: 22px; font-weight: 400; color: #434C5E; }
+.sub b { color: #B53512; font-weight: 500; }
+.foot { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; color: #5F687B; }
+.pill { padding: 8px 14px; border-radius: 8px; background: #FFFFFF; border: 1px solid rgba(17,22,34,0.08); color: #111622; }
+.right { flex: 0 0 432px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.notes {
+  background: #FFFFFF;
+  border: 1px solid rgba(17,22,34,0.08);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 32px rgba(17,22,34,0.08);
+}
+.head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.head span:last-child { margin-inline-start: auto; font-size: 13px; font-weight: 500; color: #5F687B; font-family: "JetBrains Mono", monospace; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #0F766E; flex: none; }
+.label { font-size: 13px; font-weight: 600; color: #5F687B; }
+.decision { font-size: 18px; font-weight: 500; line-height: 1.45; }
+.todos { display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: #434C5E; }
+.todos div { display: flex; gap: 10px; align-items: center; }
+.todos div::before { content: ""; width: 14px; height: 14px; border: 1.5px solid #434C5E; border-radius: 4px; flex: none; }
+.bar { background: #111622; color: #EEF0F5; border-radius: 16px; padding: 18px 22px; }
+.bar .s { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #A3A9B8; direction: ltr; text-align: left; }
+.bar .s .dot { background: #2DD4BF; }
+.bar .t { margin-top: 8px; font-size: 22px; font-weight: 500; line-height: 1.35; }
+.stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #C83E17; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="left">
+    <div class="top"><img src="../site/icon.png" alt=""><span class="name">Dragonfly</span></div>
+    <div><div class="slogan" id="slogan"></div><div class="sub" id="sub"></div></div>
+    <div class="foot"><span class="pill" id="pill"></span><span id="url">silversky.ir/dragonfly</span></div>
+  </div>
+  <div class="right">
+    <div class="notes">
+      <div class="head"><span class="dot"></span><span id="notes"></span><span id="meeting"></span></div>
+      <div class="label" id="decisionLabel"></div>
+      <div class="decision" id="decision"></div>
+      <div class="label" id="todoLabel"></div>
+      <div class="todos" id="todos"></div>
+    </div>
+    <div class="bar"><div class="s"><span class="dot"></span><span id="heard"></span></div><div class="t" id="said"></div></div>
+  </div>
+  <div class="stripe"></div>
+</div>
+<script>
+const CARDS = {
+  en: {
+    lang: "en", dir: "ltr",
+    slogan: "Any call, any stream,<br>no language barrier",
+    sub: ["Understand, ", "interpret", ", and remember — cloud or 100% offline"],
+    pill: "Open source · Windows · macOS · Linux · Android",
+    notes: "Live notes", meeting: "23:14",
+    decisionLabel: "Decision", decision: "Ship on March 3 if design signs off by Friday",
+    todoLabel: "To-dos", todos: ["Nima: fix sandbox timeout", "Clara: final release notes"],
+    heard: "I think we can ship March 3, if design signs off by Friday.",
+    said: "Je pense qu’on peut livrer le 3 mars, si le design valide vendredi."
+  },
+  fa: {
+    lang: "fa", dir: "rtl",
+    slogan: "هر تماس و پخش زنده،<br>بدون مرز زبان",
+    sub: ["بشنوید، ", "ترجمه کنید", " و ثبت کنید — ابری یا ۱۰۰٪ آفلاین"],
+    pill: "متن‌باز · ویندوز · مک · لینوکس · اندروید",
+    notes: "یادداشت زنده", meeting: "23:14",
+    decisionLabel: "تصمیم", decision: "انتشار در سوم مارس در صورت تایید طراحی تا جمعه",
+    todoLabel: "اقدام‌ها", todos: ["نیما: رفع خطای سندباکس", "کلارا: متن نهایی انتشار"],
+    heard: "I think we can ship March 3, if design signs off by Friday.",
+    said: "فکر می‌کنم سوم مارس آماده انتشار باشیم، اگر طراحی تا جمعه تایید کند."
+  },
+  fr: {
+    lang: "fr", dir: "ltr",
+    slogan: "Chaque appel, chaque flux,<br>sans barrière de langue",
+    sub: ["Comprendre, ", "interpréter", " et retenir — cloud ou hors ligne"],
+    pill: "Open source · Windows · macOS · Linux · Android",
+    notes: "Notes en direct", meeting: "23:14",
+    decisionLabel: "Décision", decision: "Livrer le 3 mars si le design valide d’ici vendredi",
+    todoLabel: "Actions", todos: ["Nima : corriger la sandbox", "Clara : notes de version"],
+    heard: "I think we can ship March 3, if design signs off by Friday.",
+    said: "Je pense qu’on peut livrer le 3 mars, si le design valide vendredi."
+  }
+};
+const c = CARDS[new URLSearchParams(location.search).get("lang")] || CARDS.en;
+const $ = id => document.getElementById(id);
+document.documentElement.lang = c.lang;
+document.documentElement.dir = c.dir;
+for (const k of ["pill", "notes", "meeting", "decisionLabel", "decision", "todoLabel", "heard", "said"]) $(k).textContent = c[k];
+$("slogan").innerHTML = c.slogan;
+$("sub").append(c.sub[0], Object.assign(document.createElement("b"), { textContent: c.sub[1] }), c.sub[2]);
+for (const t of c.todos) $("todos").appendChild(Object.assign(document.createElement("div"), { textContent: t }));
+</script>
+</body>
+</html>

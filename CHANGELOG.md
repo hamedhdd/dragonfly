@@ -2,6 +2,22 @@
 
 All notable changes to **Dragonfly** are documented in this file following [Keep a Changelog](https://keepachangelog.com/) conventions.
 
+## [Unreleased] — 2026-11-29
+
+### Added
+- **Full Multi-Platform Dragonfly Integration**:
+  - Integrated and unified **macOS** (`Sources/Dragonfly/`, `Tests/DragonflyTests/`, `Package.swift`), **iOS** (`ios/`, `ios/LiveActivity/`), **Android** (`android/`), **Linux** (`linux/`), **Cloudflare Share Server** (`server/`), **Product Website** (`site/`), **Architecture Docs** (`docs/`), and **Dev Scripts/Tools** (`scripts/`, `tools/`) alongside **Windows** (`windows/`) in the `hamedhdd/dragonfly` monorepo.
+
+### Changed
+- **Unified AI Provider & API Client Refactor (`AIClient` / `AIProvider`)**:
+  - Migrated macOS, iOS, Android, Linux, Windows, Scripts, and Tools from legacy third-party naming (`LingClient` / `LingError` / `LingKey`) to unified `AIClient` / `AIError` / `AIKey` supporting **Google Gemini** (default, including Vertex AI Express `AQ.…` routing and Gemini 3.8 Studio TTS), **ParsPack AI Studio**, **Offline mode**, **OpenRouter**, **ZenMux**, and **Custom** endpoints.
+  - Updated bundle identifiers, URL schemes, notification channels, share domains, and release feeds across every platform to `ir.silversky.dragonfly`, `dragonfly://`, `silversky.ir/dragonfly`, and `hamedhdd/dragonfly`.
+  - Updated macOS/iOS Swift views, Siri App Intents, LiveActivity (`DragonflyLive`), `ios/shared-sources.txt`, `android/app/src/main/strings/en.lproj/Android.strings`, `android/cli/` tests (`Tests.kt`, `FixTests.kt`), and `tools/README.md` to use clean English source UI strings and logs (removing all UI/log Chinese text while preserving linguistic ASR/CJK data-format compatibility).
+  - Updated root `scripts/` (`build.sh`, `package.sh`, `make-sample.sh`, `polish-copy.py`, `release*.sh`, `strings.py`, `vad-clips.py`) and `tools/` (`lsctl.swift`, `macos-vm/vm.sh`, `audio-probe/*`) for Dragonfly and Google Gemini TTS.
+
+### Removed
+- Removed all legacy `Cicada`, `Ling`, `Ming`, `wquguru`, `indaloop`, and voice-cloning (`VoiceReference` / `VoiceReferenceTests.swift` / `OwnVoiceSheet`) code and branding across all platforms.
+
 ## [1.10.1] — 2026-11-28
 
 ### Added

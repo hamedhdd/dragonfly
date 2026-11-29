@@ -1,11 +1,32 @@
 # Build & release output
+.build/
 build/
 dist/
+.swiftpm/
+.swift-module-cache/
+*.xcodeproj/
+*.app
+*.icns
+*.iconset/
+*.dmg
+
+# Local only: backups, test screenshots, scratch
+v1/
+test-shots/
+
+# Compiled test helpers (build from tools/*.swift)
+tools/*
+!tools/*.swift
+!tools/README.md
+!tools/macos-vm/
+!tools/audio-probe/
+
+# Windows: build output, local offline models and clips
 windows/**/bin/
 windows/**/obj/
 windows/build/
-
-# Local offline Python environment & models (downloaded locally, never committed)
+windows/spike/out/
+windows/spike/clips/*.wav
 windows/tools/.venv/
 windows/tools/whisper/
 windows/tools/kokoro/*.onnx
@@ -14,8 +35,28 @@ windows/tools/piper/models/*.onnx
 windows/tools/piper/models/*.onnx.json
 windows/tools/__pycache__/
 
+# Linux: build output, native library artifacts, Python bytecode
+linux/build/
+linux/native/out/
+linux/**/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Android: Gradle build output & signing keys (never commit keystores)
+android/.gradle/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore
+
+# Share server: local state, dependencies, secrets
+server/.wrangler/
+server/.dev.vars
+server/node_modules/
+
 # OS & editor files
 .DS_Store
+!Resources/dmg/DS_Store
 Thumbs.db
 *.user
 *.suo

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar & Quick Settings tile icon: crisp white Dragonfly silhouette filling 24dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
+    <!-- Head -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M50,12a6.5,6.5 0 1,1 0,13a6.5,6.5 0 1,1 0,-13z" />
+    <!-- Thorax & slender abdomen -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M45,27C45,24.5 47.2,23 50,23C52.8,23 55,24.5 55,27L53.5,49L52,88C51.9,90 51,91 50,91C49,91 48.1,90 48,88L46.5,49Z" />
+    <!-- Upper wings -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M45.5,33C31,24.5 13,21 6.5,26.5C2.5,30 7,37.5 21,39.5C32.5,41 42,39.5 45.5,38.5Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54.5,33C69,24.5 87,21 93.5,26.5C97.5,30 93,37.5 79,39.5C67.5,41 58,39.5 54.5,38.5Z" />
+    <!-- Lower wings -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M46,41C34,42 18,46.5 13.5,53C11,57 16,62 27,58.5C36.5,55.5 43,49.5 46.5,46.5Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,41C66,42 82,46.5 86.5,53C89,57 84,62 73,58.5C63.5,55.5 57,49.5 53.5,46.5Z" />
+</vector>

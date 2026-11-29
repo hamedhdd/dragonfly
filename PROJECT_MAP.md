@@ -11,8 +11,22 @@ dragonfly/
 ├── .github/workflows/
 │   ├── windows.yml                         # Windows CI workflow (Dragonfly.Tests + Win x64/ARM64 publish)
 │   └── release.yml                         # Tag-driven Windows GitHub Release builder (`Dragonfly-<v>-Windows-*.exe` + `checksums.txt`)
-├── docs/icon.png                           # 512x512 stylized faceted coral/teal Dragonfly emblem
+├── Package.swift                           # macOS Swift Package manifest (`Dragonfly`, `DragonflyIcon`, `DragonflyTests`)
+├── Sources/
+│   ├── Dragonfly/                          # macOS native SwiftUI/AppKit app (`ir.silversky.dragonfly`) & shared Apple core
+│   └── DragonflyIcon/                      # Geometric Dragonfly icon asset renderer
+├── Tests/DragonflyTests/                   # macOS Swift Testing suite (`@testable import Dragonfly`)
+├── ios/                                    # iOS SwiftUI app + `DragonflyLive` Live Activity/Control Center extension
+├── android/                                # Android Kotlin (`ir.silversky.dragonfly`) `:core`, `:cli`, `:app`, `:tools:player`
+├── linux/                                  # Linux GTK4 + PipeWire/PulseAudio Python package (`linux/dragonfly/`, 347 unit tests)
+├── server/                                 # Cloudflare Workers share backend (`silversky.ir/dragonfly` encrypted links)
+├── site/                                   # Product landing site & changelog (`silversky.ir/dragonfly`)
+├── docs/                                   # Platform architecture plans & `docs/icon.png` (512x512 Dragonfly emblem)
+├── scripts/                                # Cross-platform build, packaging, release, localization (`strings.py`), & sample scripts
+├── tools/                                  # macOS/iOS dev control (`lsctl.swift`), `macos-vm/vm.sh`, `audio-probe/`, `tools/README.md`
 ├── Resources/
+│   ├── Info.plist / Dragonfly.entitlements # macOS app metadata (`ir.silversky.dragonfly`) & sandbox/audio entitlements
+│   ├── dmg/ & sample/ & models/            # DMG layout assets, sample recording, CoreML WeSpeaker model
 │   ├── en.lproj/Localizable.strings        # Shared English base strings
 │   ├── en.lproj/Localizable.stringsdict    # Shared English plural rules
 │   ├── fa.lproj/Localizable.strings        # Shared Persian (فارسی) UI strings

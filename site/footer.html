@@ -1,0 +1,82 @@
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <div class="row">
+          <img src="{{ROOT}}icon.png" alt="" width="36" height="36">
+          <b>{{t.brand_name}}</b>
+        </div>
+        <p>{{t.foot_desc}}</p>
+      </div>
+      <div class="foot-dl">
+        <a class="btn btn-accent desk" href="{{DOWNLOAD}}" data-dl>{{t.dl_primary}}</a>
+        <span>{{t.foot_meta}} · <a href="{{DOWNLOAD_PAGE}}">{{t.all_downloads}}</a></span>
+      </div>
+    </div>
+
+    <nav class="foot-cols" aria-label="{{t.foot_label}}">
+      <div>
+        <h3>{{t.f_product}}</h3>
+        <a href="{{HOME}}#subtitles">{{t.f_subtitles}}</a>
+        <a href="{{HOME}}#interpreting">{{t.f_interp}}</a>
+        <a href="{{HOME}}#notes">{{t.f_notes}}</a>
+        <a href="{{CHANGELOG}}">{{t.nav_changelog}}</a>
+      </div>
+      <div>
+        <h3>{{t.f_scenes}}</h3>
+        {{SCENES}}
+      </div>
+      <div>
+        <h3>{{t.f_help}}</h3>
+        <a href="{{HOME}}start/">{{t.nav_start}}</a>
+        <a href="{{HOME}}#faq">{{t.nav_faq}}</a>
+        <a href="{{HOME}}#roadmap">{{t.road_h}}</a>
+        <a href="{{REPO}}/issues">{{t.f_issues}}</a>
+        <a href="{{REPO}}/releases">{{t.f_releases}}</a>
+      </div>
+      <div>
+        <h3>{{t.f_oss}}</h3>
+        <a href="{{REPO}}">GitHub</a>
+        <a href="{{REPO}}/blob/main/LICENSE">{{t.f_license}}</a>
+        <a href="{{ROOT}}feed.xml">{{t.f_rss}}</a>
+        <a href="{{SITE}}">{{t.f_website}}</a>
+      </div>
+    </nav>
+
+    <div class="foot-legal">
+      <span>{{t.f_copy}}</span>
+      <span class="foot-langs">{{LANG_LINKS_FOOT}}</span>
+      <span class="tm">{{t.f_tm}}</span>
+    </div>
+  </div>
+</footer>
+<script>
+// Detect platform so download buttons and platform tabs highlight the visitor's system.
+(function () {
+  var ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android'
+    : /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios'
+    : /Windows/.test(ua) ? 'windows' : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? 'linux' : 'mac';
+  var dl = {{DL_JSON}}, d = dl[os];
+  document.documentElement.classList.add('os-' + os, 'js');
+  if (d) document.querySelectorAll('[data-dl]').forEach(function (a) {
+    a.href = d.url;
+    var last = a.lastChild;
+    if (last && last.nodeType === 3) last.nodeValue = ' ' + d.label;
+    else a.textContent = d.label;
+  });
+  document.querySelectorAll('[data-platform="' + os + '"] .yours').forEach(function (el) { el.hidden = false; });
+  window.DRAGONFLY_OS = os;
+})();
+var SEND = {{SEND_JSON}};
+document.querySelectorAll('[data-send]').forEach(function (b) {
+  var label = b.textContent;
+  b.addEventListener('click', function () {
+    var url = location.href.split('#')[0];
+    if (navigator.share) { navigator.share({ title: SEND.title, url: url }).catch(function () {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      b.textContent = SEND.copied;
+      setTimeout(function () { b.textContent = label; }, 2400);
+    }, function () { prompt(SEND.prompt, url); });
+  });
+});
+</script>

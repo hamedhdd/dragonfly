@@ -6,17 +6,30 @@
 
 <p align="center">
   Every call. Every stream. No language barrier.<br>
-  Real-time bilingual subtitles, structured meeting notes, and simultaneous Push-to-Talk interpreting for Windows — powered by <strong>Google Gemini</strong>, <strong>ParsPack AI Studio</strong>, or <strong>100% Offline Local Whisper + Kokoro / Piper Neural Voices</strong>.<br><br>
+  Real-time bilingual subtitles, structured meeting notes, and simultaneous Push-to-Talk / In-person interpreting across <strong>Windows, macOS, iOS, Android, and Linux</strong> — powered by <strong>Google Gemini</strong>, <strong>ParsPack AI Studio</strong>, or <strong>100% Offline Local Whisper</strong>.<br><br>
   <a href="https://silversky.ir/dragonfly"><strong>silversky.ir/dragonfly</strong></a> ·
   <a href="https://github.com/hamedhdd/dragonfly/releases/latest"><strong>Download Latest Release</strong></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows-10%202004%2B-15171C" alt="Windows 10 2004+">
-  <img src="https://img.shields.io/badge/.NET-10.0%20WPF-E8552B" alt=".NET 10 WPF">
+  <img src="https://img.shields.io/badge/Platforms-Windows%20·%20macOS%20·%20iOS%20·%20Android%20·%20Linux-15171C" alt="Multi-platform">
   <img src="https://img.shields.io/badge/Languages-EN%20·%20فارسی%20(RTL)%20·%20FR-14B8A6" alt="English, Persian RTL, French">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0">
 </p>
+
+---
+
+## Platform Overview
+
+| Platform | Stack | Subdirectory |
+|---|---|---|
+| **Windows** | .NET 10 WPF + WASAPI Loopback + VB-Cable (`CABLE Input`) + Offline Whisper/Kokoro/Piper | [`windows/`](windows/README.md) |
+| **macOS** | Swift 6 / SwiftUI + CoreAudio Process Tap + BlackHole 2ch + Apple Speech / MLSpeakerID | `Sources/Dragonfly/`, [`Package.swift`](Package.swift) |
+| **iOS** | SwiftUI + Live Activity / Control Center WidgetKit + AVAudioEngine | `ios/` |
+| **Android** | Kotlin + Jetpack / Material Views + AudioPlaybackCapture + JNI SpeakerID | `android/` |
+| **Linux** | Python GTK4 + PipeWire / PulseAudio + faster-whisper / WeSpeaker ONNX | `linux/` |
+| **Share Server** | Cloudflare Workers encrypted transcript/notes link sharing (`silversky.ir/dragonfly`) | `server/` |
+| **Website & Docs** | Landing page (`silversky.ir/dragonfly`), specs & architecture roadmaps | `site/`, `docs/` |
 
 ---
 
@@ -77,9 +90,11 @@ Place offline voice weights in:
 
 ## Documentation
 
-- [`PROJECT_MAP.md`](PROJECT_MAP.md) — Directory tree, audio/AI data flow, API endpoints, storage schema, and WPF view catalog.
+- [`PROJECT_MAP.md`](PROJECT_MAP.md) — Monorepo directory tree, audio/AI data flow, API endpoints, storage schema, and view catalogs.
 - [`CHANGELOG.md`](CHANGELOG.md) — Structured release and feature history.
 - [`windows/README.md`](windows/README.md) — Windows architecture, CLI runner (`dragonfly-cli`), and debugging (`dragonflyctl.ps1`).
+- [`android/README.md`](android/README.md) — Android build, SDK setup, and CLI test runner.
+- [`tools/README.md`](tools/README.md) — macOS/iOS developer automation tools (`lsctl`, `macos-vm`, `audio-probe`).
 
 ## License
 

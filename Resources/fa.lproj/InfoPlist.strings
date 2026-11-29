@@ -1,0 +1,11 @@
+CFBundleName = "Dragonfly";
+CFBundleDisplayName = "Dragonfly";
+NSAudioCaptureUsageDescription = "Dragonfly صدای در حال پخش روی مک شما را برای ساخت زیرنویس زنده می‌خواند.";
+NSMicrophoneUsageDescription = "هنگام نگه داشتن کلید صحبت، Dragonfly از میکروفون برای ترجمه صحبت شما به زبان طرف مقابل استفاده می‌کند. هنگام گوش دادن به جلسه در اتاق، میکروفون صدای حاضران را می‌شنود.";
+NSSpeechRecognitionUsageDescription = "Dragonfly از تشخیص گفتار برای تبدیل صدا به متن استفاده می‌کند.";
+NSLocalNetworkUsageDescription = "فقط برای دسترسی به سرور هوش مصنوعی در شبکه محلی شما. Dragonfly دستگاه‌های دیگر را جستجو یا به آن‌ها متصل نمی‌شود.";
+NSDocumentsFolderUsageDescription = "برای ذخیره یادداشت‌ها و متن هر جلسه در پوشه‌ای که انتخاب کردید.";
+NSDesktopFolderUsageDescription = "برای ذخیره یادداشت‌ها و متن هر جلسه در پوشه‌ای که انتخاب کردید.";
+NSDownloadsFolderUsageDescription = "برای ذخیره یادداشت‌ها و متن هر جلسه در پوشه‌ای که انتخاب کردید.";
+NSRemovableVolumesUsageDescription = "برای ذخیره یادداشت‌ها و متن هر جلسه در پوشه‌ای که انتخاب کردید.";
+NSNetworkVolumesUsageDescription = "برای ذخیره یادداشت‌ها و متن هر جلسه در پوشه‌ای که انتخاب کردید.";

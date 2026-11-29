@@ -449,12 +449,12 @@ static class Tests
 
     public static async Task BothSidesOfAMeetingGoIntoItsRecording()
     {
-        var ling = Client(new Fake(_ => Reply("{}")));
+        var ai = Client(new Fake(_ => Reply("{}")));
         var audio = new FakeAudio();
         var store = new SessionStore { Audio = audio };
         var settings = new AppSettings { Target = "zh-CN", SpeakerVoices = false };
-        var main = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), settings);
-        var room = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), settings, roomSide: true);
+        var main = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), settings);
+        var room = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), settings, roomSide: true);
         var pc = new GappySource((0.5, true), (2.5, false));
         var mic = new GappySource((2.0, true)); // a mic sends all the time, quiet or not
         var ended = new TaskCompletionSource();
@@ -480,10 +480,10 @@ static class Tests
     {
         // 0.5 s of sound, 2.5 s of nothing (loopback while the PC is silent), 0.5 s of sound.
         var fake = new Fake(_ => Reply("{}"));
-        var ling = Client(fake);
+        var ai = Client(fake);
         var store = new SessionStore { Audio = new FakeAudio() };
         var audio = (FakeAudio)store.Audio;
-        var engine = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), new AppSettings { Target = "zh-CN", SpeakerVoices = false });
+        var engine = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), new AppSettings { Target = "zh-CN", SpeakerVoices = false });
         var source = new GappySource((0.5, true), (2.5, false), (0.5, true));
         var ended = new TaskCompletionSource();
         source.Ended += _ => ended.TrySetResult();
@@ -498,7 +498,7 @@ static class Tests
         Check(recorded > wall - 1.1 && recorded < wall + 0.2, $"the recording ({recorded:F2} s) is as long as the meeting ({wall:F2} s)");
 
         var off = new SessionStore { Audio = new FakeAudio() };
-        var quiet = new ListenEngine(ling, new Translator(ling), off, new NotesEngine(ling, off), new AppSettings { RecordAudio = false });
+        var quiet = new ListenEngine(ai, new Translator(ai), off, new NotesEngine(ai, off), new AppSettings { RecordAudio = false });
         quiet.Start(new GappySource((0.2, true)));
         Check(!File.Exists(Recording.Partial(Recording.SystemAudio(quiet.SessionId!))), "保存会议录音 off: no file");
         await quiet.Stop();
@@ -701,16 +701,16 @@ static class Tests
     public static async Task AnUnreachableServiceIsTriedOnceIn15Seconds()
     {
         var fake = new Fake(_ => Reply("你好"));
-        var ling = Client(fake);
-        var translator = new Translator(ling, new Fake(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var ai = Client(fake);
+        var translator = new Translator(ai, new Fake(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
         Equal("你好", await translator.Translate("Hello", "en", "zh-CN", Translator.Kind.Sentence), "a healthy service translates");
-        ling.SimulateCheck = AICheck.Reason.Unreachable;
-        await ling.Check();
+        ai.SimulateCheck = AICheck.Reason.Unreachable;
+        await ai.Check();
         await translator.Translate("Hello", "en", "zh-CN", Translator.Kind.Sentence);
         await translator.Translate("Hello", "en", "zh-CN", Translator.Kind.Sentence);
         Equal(2, fake.Calls.Count, "one try while unreachable, the next sentence skips it");
-        ling.SimulateCheck = AICheck.Reason.Deaf;
-        await ling.Check();
+        ai.SimulateCheck = AICheck.Reason.Deaf;
+        await ai.Check();
         await translator.Translate("Hello", "en", "zh-CN", Translator.Kind.Sentence);
         Equal(3, fake.Calls.Count, "tried again once the check says it answers");
     }
@@ -919,7 +919,7 @@ static class Tests
         var s = new Session { Title = "会议 1月1日 10:00", StartedAt = DateTimeOffset.Now, Lines = lines,
             VoiceNames = new() { ["7"] = "George" }, VoiceGuesses = new() { ["9"] = new VoiceGuess { Name = "Anna" } } };
         var names = SpeakerLabels.Names(s);
-        Equal("George,Anna", $"{names[1]},{names[2]}", "the user's name, else Ling's guess");
+        Equal("George,Anna", $"{names[1]},{names[2]}", "the user's name, else AI's guess");
         var p = NotesEngine.Prompt(new MeetingNotes(), lines, 0, "English", final: true, names);
         Check(p.Contains("[L1 00:00 George]") && p.Contains("[L2 00:10 Anna]"), "named in the notes prompt");
         Check(SessionStore.Markdown(s).Contains("George:"), "and in the export");
@@ -1136,7 +1136,7 @@ static class Tests
         finally { Strings.Load(res, "en"); }
     }
 
-    // MARK: Ling
+    // MARK: AI Service
 
     sealed class Fake(Func<string, HttpResponseMessage> respond) : HttpMessageHandler
     {
@@ -1289,10 +1289,10 @@ static class Tests
 
     public static async Task LingMarksABadKey()
     {
-        var ling = Client(new Fake(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
-        try { await ling.Chat("c", "i", Priority.Translate); } catch (AIException e) { Equal(AIException.Kind.InvalidKey, e.Failure, "401"); }
-        Equal(KeyState.Invalid, ling.KeyState, "key state");
-        Check(!ling.Usable, "no longer usable");
+        var ai = Client(new Fake(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+        try { await ai.Chat("c", "i", Priority.Translate); } catch (AIException e) { Equal(AIException.Kind.InvalidKey, e.Failure, "401"); }
+        Equal(KeyState.Invalid, ai.KeyState, "key state");
+        Check(!ai.Usable, "no longer usable");
     }
 
     public static async Task LingGateSpacesStartsAndServesPriorityFirst()
@@ -1302,13 +1302,13 @@ static class Tests
         try
         {
             var fake = new Fake(_ => Reply("ok"));
-            var ling = Client(fake);
-            var first = ling.Chat("first", "i", Priority.Notes);
+            var ai = Client(fake);
+            var first = ai.Chat("first", "i", Priority.Notes);
             await Task.Delay(20);
             // Queued while the gate is closed: the translation goes before the earlier notes call.
-            var notes = ling.Chat("notes", "i", Priority.Notes);
+            var notes = ai.Chat("notes", "i", Priority.Notes);
             await Task.Delay(20);
-            var translate = ling.Chat("translate", "i", Priority.Translate);
+            var translate = ai.Chat("translate", "i", Priority.Translate);
             await Task.WhenAll(first, notes, translate);
             var order = fake.Calls.Select(c => JsonNode.Parse(c.body)!["messages"]![0]!["content"]!.GetValue<string>()).ToList();
             Equal("first,translate,notes", string.Join(",", order), "priority order");
@@ -1472,12 +1472,12 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0.05;
         try
         {
-            var ling = Client(fake);
+            var ai = Client(fake);
             var store = new SessionStore();
             var settings = new AppSettings { Target = "zh-CN", SpeakerVoices = false };
-            var notes = new NotesEngine(ling, store);
-            var main = new ListenEngine(ling, new Translator(ling), store, notes, settings);
-            var room = new ListenEngine(ling, new Translator(ling), store, notes, settings, roomSide: true);
+            var notes = new NotesEngine(ai, store);
+            var main = new ListenEngine(ai, new Translator(ai), store, notes, settings);
+            var room = new ListenEngine(ai, new Translator(ai), store, notes, settings, roomSide: true);
             var echo = new EchoFilter(new EchoGate());
             main.Echo = echo; room.Echo = echo;
             string Wave(string name, short[] pcm)
@@ -1521,9 +1521,9 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0.05;
         try
         {
-            var ling = Client(fake);
+            var ai = Client(fake);
             var store = new SessionStore();
-            var engine = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), new AppSettings { Target = "zh-CN" })
+            var engine = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), new AppSettings { Target = "zh-CN" })
             {
                 // Told apart by length: the first stretch is 2.5 s, the second 3 s.
                 Voiceprint = new FakePrint(s => s.Length < 50_000 ? Unit(1, 0, 0) : Unit(0, 1, 0)),
@@ -1602,8 +1602,8 @@ static class Tests
         Check(!CableDefaults.ShouldNotify(false, false), "a real speaker: nothing to say");
     }
 
-    static SpeakEngine Speaker(AIClient ling, NoVoice voice, AppSettings? settings = null) =>
-        new(ling, new Translator(ling, new Fake(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))), new SessionStore(), settings ?? new AppSettings(), () => "en", () => null, voice);
+    static SpeakEngine Speaker(AIClient ai, NoVoice voice, AppSettings? settings = null) =>
+        new(ai, new Translator(ai, new Fake(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable))), new SessionStore(), settings ?? new AppSettings(), () => "en", () => null, voice);
 
     public static async Task SpeaksTheTranslationNeverTheOriginal()
     {
@@ -1676,7 +1676,7 @@ static class Tests
             // A press nobody spoke in: not even sent to the service.
             Check(await engine.Speak(Wav.Bytes(new short[16000 * 3]), new Sink()) is null && asked == 0, "a silent press sends nothing");
             Check(engine.State == SpeakEngine.Phase.Idle && engine.Problem is null, "and says nothing about it");
-            // Ming heard only 嗯: nothing goes out.
+            // AI heard only filler: nothing goes out.
             Check(await engine.Speak(Wav.Bytes(Tone(1)), new Sink()) is null && asked == 1, "a filler alone isn't sent");
             // The computer played through the press: its echo, not me.
             double now = 0;
@@ -1763,10 +1763,10 @@ static class Tests
         AIClient.Spacing = 0.05;
         try
         {
-            var ling = Client(fake);
+            var ai = Client(fake);
             var store = new SessionStore();
-            var notes = new NotesEngine(ling, store);
-            var engine = new ListenEngine(ling, new Translator(ling), store, notes, new AppSettings { Target = "zh-CN" });
+            var notes = new NotesEngine(ai, store);
+            var engine = new ListenEngine(ai, new Translator(ai), store, notes, new AppSettings { Target = "zh-CN" });
             var path = Path.Combine(Path.GetTempPath(), $"dragonfly-e2e-{Environment.ProcessId}.wav");
             File.WriteAllBytes(path, Wav.Bytes([.. Tone(1), .. Silence(1), .. Tone(1.6), .. Silence(1)]));
             var src = new FileAudioSource(path, speed: 0);
@@ -1984,7 +1984,7 @@ static class Tests
         finally { File.Delete(file); }
     }
 
-    // MARK: AI 服务 (other services than Ling: linux/tests/test_providers.py, case for case)
+    // MARK: AI Service (other services than Gemini: linux/tests/test_providers.py, case for case)
 
     /// Answers every request with `respond(url, body)` and records where each went.
     sealed class Service(Func<string, string, HttpResponseMessage> respond) : HttpMessageHandler
@@ -2001,7 +2001,7 @@ static class Tests
         }
     }
 
-    static (AIClient ling, AppSettings settings) Using(Service fake, string provider = "zenmux", string? key = "sk-test-0000000000", AppSettings? s = null)
+    static (AIClient ai, AppSettings settings) Using(Service fake, string provider = "zenmux", string? key = "sk-test-0000000000", AppSettings? s = null)
     {
         s ??= new AppSettings();
         s.AiProvider = provider;
@@ -2061,8 +2061,8 @@ static class Tests
         Equal("http://192.168.1.20:8000/v1/", AIProvider.CustomBase("192.168.1.20:8000/v1"), "no scheme on the local network: http");
         Equal("https://10.0.0.5.evil.com/v1/", AIProvider.CustomBase("10.0.0.5.evil.com/v1"), "a name that looks like one: https");
         Check(AIProvider.IsNearby("http://192.168.1.20:8000/v1/") && !AIProvider.IsLocal("http://192.168.1.20:8000/v1/"), "nearby but not this computer");
-        var (ling, s) = Using(new Service((_, _) => Reply("ok")), "custom", key: null, new AppSettings { AiCustomBase = "http://192.168.1.20:8000/v1" });
-        Equal("", ling.CurrentKey(), "a service on the local network needs no key");
+        var (ai, s) = Using(new Service((_, _) => Reply("ok")), "custom", key: null, new AppSettings { AiCustomBase = "http://192.168.1.20:8000/v1" });
+        Equal("", ai.CurrentKey(), "a service on the local network needs no key");
     }
 
     public static void ACustomHearModelMayHaveItsOwnAddress()
@@ -2121,12 +2121,12 @@ static class Tests
                 : url.EndsWith("/models") ? Status(404)
                 : body.Contains("input_audio") ? Reply("NONE")
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"choices\":[{\"message\":{\"content\":null,\"reasoning_content\":\"我们将在周五发布。\"},\"finish_reason\":\"stop\"}]}") });
-            var (ling, s) = Using(fake, "custom", key: null, new AppSettings
+            var (ai, s) = Using(fake, "custom", key: null, new AppSettings
             {
                 AiCustomBase = "http://192.168.1.20:8000/v1", AiCustomHearBase = "http://192.168.1.21:8001/v1",
                 AiModels = { ["custom"] = "qwen3" }, AiHearModels = { ["custom"] = "qwen3-omni" },
             });
-            await ling.Check();
+            await ai.Check();
             var first = fake.Sent[0];
             Check(first.url == "http://192.168.1.20:8000/v1/chat/completions" && first.body.Contains("chat_template_kwargs") && first.body.Contains("design review"), "a real sentence, thinking off");
             Check(!fake.Sent[1].body.Contains("chat_template_kwargs") && fake.Sent[1].body.Contains("design review"), "asked again without it");
@@ -2135,15 +2135,15 @@ static class Tests
             var heard = fake.Sent.Where(x => x.url == hear).ToList();
             Check(heard.Count == 2 && heard[0].body.Contains("input_audio") && heard[0].body.Contains("chat_template_kwargs") && !heard[1].body.Contains("chat_template_kwargs"),
                 "the hear model at its own address, which refused it on its own");
-            Check(ling.Health.Translate is { Thinks: true } && ling.Health.Slow, ling.Health.Summary);
-            Check(ling.Health.SlowLine()!.Contains("thinks before answering"), "says why");
-            Check(ling.Health.SlowLine()!.Contains("Google"), "and that Google stands in");
-            Check(ling.Health.SlowLine(googleOff: true) is { } only && only.Contains("thinks before answering") && only.Contains("won't wait") && !only.Contains("Google"),
+            Check(ai.Health.Translate is { Thinks: true } && ai.Health.Slow, ai.Health.Summary);
+            Check(ai.Health.SlowLine()!.Contains("thinks before answering"), "says why");
+            Check(ai.Health.SlowLine()!.Contains("Google"), "and that Google stands in");
+            Check(ai.Health.SlowLine(googleOff: true) is { } only && only.Contains("thinks before answering") && only.Contains("won't wait") && !only.Contains("Google"),
                 "Custom-only mode: no Google to fall back on");
-            Equal(AICheck.Kind.Ok, ling.Health[AICheck.StepId.Hear].Kind, "hears");
-            ling.KeyChanged();
+            Equal(AICheck.Kind.Ok, ai.Health[AICheck.StepId.Hear].Kind, "hears");
+            ai.KeyChanged();
             fake.Sent.Clear();
-            try { await ling.Chat("x", "Translate.", Priority.Translate); } catch (AIException) { } // its answer is all reasoning
+            try { await ai.Chat("x", "Translate.", Priority.Translate); } catch (AIException) { } // its answer is all reasoning
             Check(fake.Sent[0].body.Contains("chat_template_kwargs"), "settings changed: tried again");
         }
         finally { AIClient.Spacing = old; }
@@ -2154,14 +2154,14 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            // No JSON mode on this server (OpenRouter's Novita for Ling 3.1 Flash): 400 with or
+            // No JSON mode on this server (OpenRouter's Novita for AI 3.1 Flash): 400 with or
             // without the kwargs. Asked again without JSON mode.
             var fake = new Service((url, body) => body.Contains("response_format") ? Status(400) : Reply("好"));
-            var (ling, _) = Using(fake, "custom", key: null, new AppSettings { AiCustomBase = "http://192.168.1.20:8000/v1", AiModels = { ["custom"] = "m" } });
-            Equal("好", await ling.Chat("x", "Notes.", Priority.Translate, json: true), "answered without JSON mode");
+            var (ai, _) = Using(fake, "custom", key: null, new AppSettings { AiCustomBase = "http://192.168.1.20:8000/v1", AiModels = { ["custom"] = "m" } });
+            Equal("好", await ai.Chat("x", "Notes.", Priority.Translate, json: true), "answered without JSON mode");
             var last = fake.Sent[^1].body;
             Check(!last.Contains("response_format") && last.Contains("chat_template_kwargs"), "thinking stays off");
-            await ling.Chat("y", "Translate.", Priority.Translate);
+            await ai.Chat("y", "Translate.", Priority.Translate);
             Check(fake.Sent[^1].body.Contains("chat_template_kwargs"), "and is not dropped for later requests");
         }
         finally { AIClient.Spacing = old; }
@@ -2175,9 +2175,9 @@ static class Tests
             var s = new AppSettings { AiCustomBase = "http://192.168.1.20:8000/v1", AiModels = { ["custom"] = "m" }, AiHearModels = { ["custom"] = "m" } };
             var fake = new Service((url, body) => url.EndsWith("/models") ? Status(404) : body.Contains("response_format") ? Status(400)
                 : body.Contains("JSON object") ? Reply("```json\n{\"ok\": true}\n```") : Reply("周五发布。"));
-            var (ling, _) = Using(fake, "custom", key: null, s);
-            await ling.Check();
-            Check(ling.Health[AICheck.StepId.Text].Kind == AICheck.Kind.Ok && ling.Health.Failure?.Why != AICheck.Reason.NoJSON, ling.Health.Summary);
+            var (ai, _) = Using(fake, "custom", key: null, s);
+            await ai.Check();
+            Check(ai.Health[AICheck.StepId.Text].Kind == AICheck.Kind.Ok && ai.Health.Failure?.Why != AICheck.Reason.NoJSON, ai.Health.Summary);
             // One that can't answer JSON at all still fails.
             var plain = new Service((url, body) => url.EndsWith("/models") ? Status(404) : body.Contains("response_format") ? Status(400) : Reply("ok"));
             var (other, _) = Using(plain, "custom", key: null, s);
@@ -2218,8 +2218,8 @@ static class Tests
     {
         var google = new Service((_, _) => Status(200, "[[[\"周五\",\"Friday\"]]]"));
         var service = new Service((_, _) => Reply("我们周五发布。"));
-        var (ling, _) = Using(service);
-        var t = new Translator(ling, google) { GoogleOff = true };
+        var (ai, _) = Using(service);
+        var t = new Translator(ai, google) { GoogleOff = true };
         for (var i = 0; i < 3; i++) Equal(null, await t.Translate("We ship on Friday", "en", "zh-CN", Translator.Kind.Draft), "the original shows");
         Check(google.Sent.Count == 0 && service.Sent.Count == 0, "neither Google nor the service sees a draft");
         Check(!t.SentencesUntranslated, "a draft says nothing about sentences");
@@ -2233,8 +2233,8 @@ static class Tests
             var google = new Service((_, _) => Status(200, "[[[\"谷歌的译文\",\"x\"]]]"));
             var up = false;
             var service = new Service((_, _) => up ? Reply("我们周五发布。") : Status(400, "{\"error\":{\"message\":\"bad\"}}"));
-            var (ling, _) = Using(service);
-            var t = new Translator(ling, google) { GoogleOff = true };
+            var (ai, _) = Using(service);
+            var t = new Translator(ai, google) { GoogleOff = true };
             var changes = 0;
             t.Changed += () => changes++;
             Equal(null, await t.Translate("We ship on Friday.", "en", "zh-CN", Translator.Kind.Sentence), "the service failed: the original only");
@@ -2258,8 +2258,8 @@ static class Tests
     public static async Task FlippingGoogleOffClearsAGoogleBackoff()
     {
         var google = new Service((_, _) => Status(429));
-        var (ling, _) = Using(new Service((_, _) => Reply("x")), key: null);
-        var t = new Translator(ling, google);
+        var (ai, _) = Using(new Service((_, _) => Reply("x")), key: null);
+        var t = new Translator(ai, google);
         Equal(null, await t.Translate("Hello", "en", "zh-CN", Translator.Kind.Draft), "rate-limited");
         Equal(null, await t.Translate("Hello", "en", "zh-CN", Translator.Kind.Draft), "backing off");
         Equal(1, google.Sent.Count, "the second waits out the backoff");
@@ -2275,17 +2275,17 @@ static class Tests
         try
         {
             var fake = new Service((url, body) => url.Contains(":8001/") && body.Contains("chat_template_kwargs") ? Status(422) : url.EndsWith("/models") ? Status(404) : Reply("周五发布。"));
-            var (ling, _) = Using(fake, "custom", key: null, new AppSettings
+            var (ai, _) = Using(fake, "custom", key: null, new AppSettings
             {
                 AiCustomBase = "http://192.168.1.20:8000/v1", AiCustomHearBase = "http://192.168.1.21:8001/v1",
                 AiModels = { ["custom"] = "qwen3" }, AiHearModels = { ["custom"] = "qwen3-omni" },
             });
-            await ling.Check();
-            Equal(AICheck.Kind.Ok, ling.Health[AICheck.StepId.Hear].Kind, "heard on the retry");
+            await ai.Check();
+            Equal(AICheck.Kind.Ok, ai.Health[AICheck.StepId.Hear].Kind, "heard on the retry");
             fake.Sent.Clear();
-            await ling.Chat("x", "Translate.", Priority.Translate);
+            await ai.Chat("x", "Translate.", Priority.Translate);
             Check(fake.Sent.Single().body.Contains("chat_template_kwargs"), "the text server still gets it");
-            Check(ling.Health.Translate is { Thinks: false } && !ling.Health.Slow, ling.Health.Summary);
+            Check(ai.Health.Translate is { Thinks: false } && !ai.Health.Slow, ai.Health.Summary);
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2293,7 +2293,7 @@ static class Tests
     // MARK: Notes apart (LingTests.swift › Notes apart)
 
     /// A custom service whose notes use "big"; with `own`, at notes.example with 另一个服务.
-    static (AIClient ling, AppSettings settings, Service fake) NotesClient(bool own, Func<string, string, HttpResponseMessage> respond, string? notesKey = null, GateClock? clock = null)
+    static (AIClient ai, AppSettings settings, Service fake) NotesClient(bool own, Func<string, string, HttpResponseMessage> respond, string? notesKey = null, GateClock? clock = null)
     {
         var s = new AppSettings
         {
@@ -2313,14 +2313,14 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            var (ling, _, fake) = NotesClient(true, (_, _) => Reply("{}"), notesKey: "sk-notes-222222222");
-            await ling.Chat("x", "Notes.", Priority.Notes, json: true);
-            await ling.Chat("y", "Translate.", Priority.Translate);
+            var (ai, _, fake) = NotesClient(true, (_, _) => Reply("{}"), notesKey: "sk-notes-222222222");
+            await ai.Chat("x", "Notes.", Priority.Notes, json: true);
+            await ai.Chat("y", "Translate.", Priority.Translate);
             Equal("big,mt", string.Join(",", fake.Sent.Select(x => JsonNode.Parse(x.body)!["model"]!.GetValue<string>())), "models");
             Equal("https://notes.example/v1/chat/completions,https://main.example/v1/chat/completions", string.Join(",", fake.Sent.Select(x => x.url)), "servers");
             Equal("Bearer sk-notes-222222222,Bearer sk-main-1111111111", string.Join(",", fake.Auth), "keys");
             // A live line's corrections ride at Notes priority but are translation's.
-            await ling.Chat("z", "JSON only.", Priority.Notes, notes: false);
+            await ai.Chat("z", "JSON only.", Priority.Notes, notes: false);
             Check(fake.Sent[^1].url.StartsWith("https://main.example/") && fake.Auth[^1] == "Bearer sk-main-1111111111", "corrections stay with translation");
         }
         finally { AIClient.Spacing = old; }
@@ -2331,10 +2331,10 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            var (ling, _, fake) = NotesClient(true, (_, _) => Reply("{}"));
-            await ling.Chat("x", "Notes.", Priority.Notes);
+            var (ai, _, fake) = NotesClient(true, (_, _) => Reply("{}"));
+            await ai.Chat("x", "Notes.", Priority.Notes);
             Equal("Bearer sk-main-1111111111", fake.Auth[0], "不填就用上面的 key");
-            Check(!ling.NotesHasOwnKey, "no key of their own");
+            Check(!ai.NotesHasOwnKey, "no key of their own");
             // The same service, another model: same address and key, even with a notes key file left over.
             var (same, _, f2) = NotesClient(false, (_, _) => Reply("{}"), notesKey: "sk-notes-222222222");
             await same.Chat("x", "Notes.", Priority.Notes);
@@ -2355,14 +2355,14 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            var (ling, _, _) = NotesClient(true, (_, body) => body.Contains("\"big\"") ? Status(401) : Reply("好"));
-            try { await ling.Chat("x", "Notes.", Priority.Notes); Check(false, "notes refused"); }
+            var (ai, _, _) = NotesClient(true, (_, body) => body.Contains("\"big\"") ? Status(401) : Reply("好"));
+            try { await ai.Chat("x", "Notes.", Priority.Notes); Check(false, "notes refused"); }
             catch (AIException e) { Equal(AIException.Kind.InvalidKey, e.Failure, "refused"); }
-            Check(ling.KeyState != KeyState.Invalid, "translation's key isn't marked bad");
-            Equal(AICheck.Reason.InvalidKey, ling.Health.Notes?.Why, "the notes' result says so");
-            Check(ling.Health.Failure is null, "translation's steps untouched");
-            Equal("好", await ling.Chat("y", "Translate.", Priority.Translate), "translation still works");
-            Equal("notes.example didn't accept the key above — give it its own.", ling.Health.NotesLine("notes.example", "big", sharedKey: true), "wants a key of its own");
+            Check(ai.KeyState != KeyState.Invalid, "translation's key isn't marked bad");
+            Equal(AICheck.Reason.InvalidKey, ai.Health.Notes?.Why, "the notes' result says so");
+            Check(ai.Health.Failure is null, "translation's steps untouched");
+            Equal("好", await ai.Chat("y", "Translate.", Priority.Translate), "translation still works");
+            Equal("notes.example didn't accept the key above — give it its own.", ai.Health.NotesLine("notes.example", "big", sharedKey: true), "wants a key of its own");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2373,13 +2373,13 @@ static class Tests
         try
         {
             var clock = new FakeClock();
-            var (ling, _, fake) = NotesClient(true, (url, _) => url.Contains("notes.example") ? Busy("20") : Reply("好"), clock: clock);
-            try { await ling.Chat("x", "Notes.", Priority.Notes); Check(false, "busy"); }
+            var (ai, _, fake) = NotesClient(true, (url, _) => url.Contains("notes.example") ? Busy("20") : Reply("好"), clock: clock);
+            try { await ai.Chat("x", "Notes.", Priority.Notes); Check(false, "busy"); }
             catch (AIException e) { Equal(AIException.Kind.RateLimited, e.Failure, "notes gave up"); }
             Check(clock.Now > clock.Start, "notes waited at their own gate");
             // A translation fails at once while its server cools down; this one isn't.
-            Equal("好", await ling.Chat("y", "Translate.", Priority.Translate), "translation's gate isn't paused");
-            Check(ling.Health.Failure is null && !ling.Health.NotesFailed, "busy is no failure: " + ling.Health.Summary);
+            Equal("好", await ai.Chat("y", "Translate.", Priority.Translate), "translation's gate isn't paused");
+            Check(ai.Health.Failure is null && !ai.Health.NotesFailed, "busy is no failure: " + ai.Health.Summary);
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2415,19 +2415,19 @@ static class Tests
         try
         {
             // The notes model is gone from the notes server; translation's model, typed by hand, isn't listed but answers.
-            var (ling, _, fake) = NotesClient(true, (url, body) =>
+            var (ai, _, fake) = NotesClient(true, (url, body) =>
                 url == "https://main.example/v1/models" ? Status(200, "{\"data\":[{\"id\":\"other\"}]}")
                 : url == "https://notes.example/v1/models" ? Status(200, "{\"data\":[{\"id\":\"n1\"},{\"id\":\"n2\"}]}")
                 : url.StartsWith("https://notes.example/") ? Status(404)
                 : Reply("周五发布。"), notesKey: "sk-notes-222222222");
-            await ling.Check();
-            var h = ling.Health;
+            await ai.Check();
+            var h = ai.Health;
             Check(h[AICheck.StepId.Text].Kind == AICheck.Kind.Ok && h.Failure?.Step == AICheck.StepId.Hear, "translation passes (no hear model here): " + h.Summary);
             Equal(AICheck.Reason.NoModel, h.Notes?.Why, "the notes fail on their own: " + h.Summary);
             Check(h.NotesFailed && h.Summary.Contains("notes=fail(noModel 404)"), h.Summary);
-            Equal("n1,n2", string.Join(",", ling.NotesCatalog), "the notes server's models, for its menu");
+            Equal("n1,n2", string.Join(",", ai.NotesCatalog), "the notes server's models, for its menu");
             Check(!fake.Sent.Any(x => x.url == "https://main.example/v1/chat/completions" && x.body.Contains("JSON object")), "no JSON test against translation");
-            Equal(KeyState.Ok, ling.KeyState, "translation's key is fine");
+            Equal(KeyState.Ok, ai.KeyState, "translation's key is fine");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2439,15 +2439,15 @@ static class Tests
         {
             var gate = new TaskCompletionSource();
             var fake = new Service((_, _) => { gate.Task.Wait(); return Reply("周五发布。"); });
-            var (ling, s) = Using(fake, "custom", key: null, new AppSettings { AiCustomBase = "http://localhost:8000/v1", AiModels = { ["custom"] = "m" } });
-            var slow = Task.Run(ling.Check);
+            var (ai, s) = Using(fake, "custom", key: null, new AppSettings { AiCustomBase = "http://localhost:8000/v1", AiModels = { ["custom"] = "m" } });
+            var slow = Task.Run(ai.Check);
             while (fake.Sent.Count == 0) await Task.Delay(5);
             s.AiCustomBase = "https://api.example.com/v1"; // remote now, and no key
-            await ling.Check();
+            await ai.Check();
             gate.SetResult();
             await slow;
-            Equal(KeyState.None, ling.KeyState, "the newer \"no key\" stays");
-            Check(ling.Health.At is null, "the older check dropped");
+            Equal(KeyState.None, ai.KeyState, "the newer \"no key\" stays");
+            Check(ai.Health.At is null, "the older check dropped");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2608,12 +2608,12 @@ static class Tests
         try
         {
             // ZenMux lists modalities at the top level: the text model is gone, and the hear model doesn't take audio.
-            var (ling, _) = Using(new Service((url, _) => url.EndsWith("models")
+            var (ai, _) = Using(new Service((url, _) => url.EndsWith("models")
                 ? Status(200, "{\"data\":[{\"id\":\"qwen/qwen3.8-flash\",\"input_modalities\":[\"text\"]},{\"id\":\"qwen/qwen3.8-omni-flash\",\"input_modalities\":[\"text\"]},{\"id\":\"a/ears\",\"input_modalities\":[\"audio\",\"text\"]}]}")
                 : Reply("OK")));
-            await ling.Check();
-            Equal(AICheck.Kind.Fail, ling.Health[AICheck.StepId.Text].Kind, "the text model is gone");
-            Equal(AICheck.Reason.Deaf, ling.Health[AICheck.StepId.Hear].Why, "the hear model isn't listed as hearing");
+            await ai.Check();
+            Equal(AICheck.Kind.Fail, ai.Health[AICheck.StepId.Text].Kind, "the text model is gone");
+            Equal(AICheck.Reason.Deaf, ai.Health[AICheck.StepId.Hear].Why, "the hear model isn't listed as hearing");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2623,14 +2623,14 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            var (ling, _) = Using(new Service((url, _) =>
+            var (ai, _) = Using(new Service((url, _) =>
                 url.EndsWith("/key") ? Status(200, "{\"data\":{\"limit_remaining\":0.3}}")
                 : url.EndsWith("/credits") ? Status(200, "{\"data\":{\"total_credits\":10,\"total_usage\":3}}")
                 : url.EndsWith("models") ? Status(404) : Reply("OK")), "openrouter");
-            await ling.Check();
-            Equal(0.3, ling.Health.Balance, "the key's limit is the smaller");
-            Check(ling.Health.Passed && ling.Health.NeedsUser, "passed, but low");
-            Equal("OpenRouter is running low ($0.30 left)", ling.Health.BalanceLine("OpenRouter"), "balance line");
+            await ai.Check();
+            Equal(0.3, ai.Health.Balance, "the key's limit is the smaller");
+            Check(ai.Health.Passed && ai.Health.NeedsUser, "passed, but low");
+            Equal("OpenRouter is running low ($0.30 left)", ai.Health.BalanceLine("OpenRouter"), "balance line");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2641,27 +2641,27 @@ static class Tests
         try
         {
             int status = 200;
-            var (ling, _) = Using(new Service((url, body) => status == 200 ? Reply("OK") : Status(status)));
-            await ling.Chat("c", "i", Priority.Translate);
-            Equal("reach=ok key=ok text=ok(0.0s) hear=untested passive", Regex.Replace(ling.Health.Summary, @"\d+\.\ds", "0.0s"), "a translation proves the text model");
+            var (ai, _) = Using(new Service((url, body) => status == 200 ? Reply("OK") : Status(status)));
+            await ai.Chat("c", "i", Priority.Translate);
+            Equal("reach=ok key=ok text=ok(0.0s) hear=untested passive", Regex.Replace(ai.Health.Summary, @"\d+\.\ds", "0.0s"), "a translation proves the text model");
             status = 404;
-            try { await ling.Chat("c", "i", Priority.Translate, model: ling.Config.HearModel, audio: [1]); } catch (AIException) { }
-            Equal(AICheck.Reason.Deaf, ling.Health.Failure?.Why, "a 404 on audio is the hear model, never the text model");
-            Equal(AICheck.Kind.Ok, ling.Health[AICheck.StepId.Text].Kind, "the text model stays proven");
+            try { await ai.Chat("c", "i", Priority.Translate, model: ai.Config.HearModel, audio: [1]); } catch (AIException) { }
+            Equal(AICheck.Reason.Deaf, ai.Health.Failure?.Why, "a 404 on audio is the hear model, never the text model");
+            Equal(AICheck.Kind.Ok, ai.Health[AICheck.StepId.Text].Kind, "the text model stays proven");
             status = 200;
-            await ling.Chat("c", "i", Priority.Translate, model: ling.Config.HearModel, audio: [1]);
-            Equal(null, ling.Health.Failure, "heard again: clear");
+            await ai.Chat("c", "i", Priority.Translate, model: ai.Config.HearModel, audio: [1]);
+            Equal(null, ai.Health.Failure, "heard again: clear");
             int changes = 0;
-            ling.Changed += () => changes++;
-            await ling.Chat("c", "i", Priority.Translate);
-            await ling.Chat("c", "i", Priority.Translate);
+            ai.Changed += () => changes++;
+            await ai.Chat("c", "i", Priority.Translate);
+            await ai.Chat("c", "i", Priority.Translate);
             Equal(0, changes, "the same good result again changes nothing");
             status = 503;
-            try { await ling.Chat("c", "i", Priority.Translate); } catch (AIException) { }
-            Equal(null, ling.Health.Failure, "one server error in a meeting is left alone");
+            try { await ai.Chat("c", "i", Priority.Translate); } catch (AIException) { }
+            Equal(null, ai.Health.Failure, "one server error in a meeting is left alone");
             status = 401;
-            try { await ling.Chat("c", "i", Priority.Translate); } catch (AIException) { }
-            Equal(KeyState.Invalid, ling.KeyState, "a refused key stops every request");
+            try { await ai.Chat("c", "i", Priority.Translate); } catch (AIException) { }
+            Equal(KeyState.Invalid, ai.KeyState, "a refused key stops every request");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2671,18 +2671,18 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0;
         try
         {
-            var (ling, s) = Using(new Service((url, body) =>
+            var (ai, s) = Using(new Service((url, body) =>
             {
                 if (body.Contains("slow/gone")) { Thread.Sleep(400); return Status(404); }
                 return url.EndsWith("models") ? Status(404) : Reply("OK");
             }), s: new AppSettings { AiModels = { ["zenmux"] = "slow/gone" } });
-            var first = ling.Check();
+            var first = ai.Check();
             await Task.Delay(50);
             s.AiModels["zenmux"] = "fast/here";
-            ling.KeyChanged();
-            await ling.Check();
+            ai.KeyChanged();
+            await ai.Check();
             await first;
-            Equal(null, ling.Health.Failure, "the model chosen since is the one checked");
+            Equal(null, ai.Health.Failure, "the model chosen since is the one checked");
         }
         finally { AIClient.Spacing = old; }
     }
@@ -2781,8 +2781,8 @@ static class Tests
 
     public static void ListedModelsReadsEveryID()
     {
-        var ids = AICheck.ListedModels("{\"data\":[{\"id\":\"inclusionai/ling-3.0-flash\"},{\"id\":\"qwen/qwen3.8-flash\"}]}");
-        Equal("inclusionai/ling-3.0-flash,qwen/qwen3.8-flash", string.Join(",", ids!.Order()), "ids");
+        var ids = AICheck.ListedModels("{\"data\":[{\"id\":\"google/gemini-3.5-flash-lite\"},{\"id\":\"qwen/qwen3.8-flash\"}]}");
+        Equal("google/gemini-3.5-flash-lite,qwen/qwen3.8-flash", string.Join(",", ids!.Order()), "ids");
         Equal(null, AICheck.ListedModels("{}"), "no data");
         Equal(null, AICheck.ListedModels("{\"data\":[]}"), "empty");
         // OpenRouter says modalities under architecture; a list that says nothing proves nothing about hearing.
@@ -2946,9 +2946,9 @@ static class Tests
         var old = AIClient.Spacing; AIClient.Spacing = 0.05;
         try
         {
-            var ling = Client(fake);
+            var ai = Client(fake);
             var store = new SessionStore();
-            var engine = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), new AppSettings { Target = "zh-CN" });
+            var engine = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), new AppSettings { Target = "zh-CN" });
             engine.Changed += () => { lock (seen) seen.Add((engine.Problem, engine.ProblemStatus, Volatile.Read(ref calls))); };
             var path = Path.Combine(Path.GetTempPath(), $"dragonfly-502-{Environment.ProcessId}.wav");
             short[] stretches = [.. Tone(1), .. Silence(3), .. Tone(1), .. Silence(3), .. Tone(1), .. Silence(3), .. Tone(1), .. Silence(3)];
@@ -3421,7 +3421,7 @@ static class Tests
     }
 
     /// A finished line goes to the AI service again with fixes asked for, in one request with the
-    /// Mac's prompt and no JSON mode; its translation (of the sentence as fixed) replaces Ming's.
+    /// Mac's prompt and no JSON mode; its translation (of the sentence as fixed) replaces AI's.
     public static async Task FixesRideOnTheSentencesTranslation()
     {
         var fake = new Fake(body =>
@@ -3435,10 +3435,10 @@ static class Tests
         AIClient.Spacing = 0.05;
         try
         {
-            var ling = Client(fake);
+            var ai = Client(fake);
             var store = new SessionStore();
             var settings = new AppSettings { Target = "en" };
-            var engine = new ListenEngine(ling, new Translator(ling), store, new NotesEngine(ling, store), settings)
+            var engine = new ListenEngine(ai, new Translator(ai), store, new NotesEngine(ai, store), settings)
             {
                 Fixes = new LiveFixes(store, new Vocabulary(null), settings),
             };
@@ -3813,7 +3813,7 @@ static class Tests
 
     public static void SearchANameAlsoFindsHowItWasMisheard()
     {
-        var notes = new List<NoteTerm> { new() { Name = "江充", Heard = ["江松"] }, new() { Name = "Ling" } };
+        var notes = new List<NoteTerm> { new() { Name = "江充", Heard = ["江松"] }, new() { Name = "Dragonfly" } };
         Equal("江充,江松", string.Join(",", TranscriptSearch.Terms("江充", notes)), "the name and how it was heard");
         // Searching the misheard form finds the right one too; an unrelated term stays out.
         Equal("江松,江充", string.Join(",", TranscriptSearch.Terms(" 江松 ", notes)), "the misheard form finds the name");
@@ -3884,8 +3884,8 @@ static class Tests
             {
                 Content = new StringContent("{\"candidates\":[{\"content\":{\"parts\":[{\"inlineData\":{\"mimeType\":\"audio/pcm\",\"data\":\"AQACAA==\"}}]}}]}", System.Text.Encoding.UTF8, "application/json"),
             });
-            var (gling, _) = Using(gfake, "gemini", key: "AIzaSyDummyKey123456");
-            Equal("1,0,2,0", await Joined(gling.Speech("سلام دنیا", "Aoede")), "Gemini native TTS returns PCM");
+            var (gai, _) = Using(gfake, "gemini", key: "AIzaSyDummyKey123456");
+            Equal("1,0,2,0", await Joined(gai.Speech("سلام دنیا", "Aoede")), "Gemini native TTS returns PCM");
             Equal("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", gfake.Sent[0].url, "Gemini AI Studio native REST endpoint");
             var reqNode = JsonNode.Parse(gfake.Sent[0].body)!;
             Equal("Aoede", reqNode["generationConfig"]!["speechConfig"]!["voiceConfig"]!["prebuiltVoiceConfig"]!["voiceName"]!.GetValue<string>(), "selected voice name");
@@ -3939,8 +3939,8 @@ static class Tests
         Equal("offline:piper:fa_IR-mana-medium", string.Join(",", VoiceCatalog.Options("fa", offCfg, windowsHasIt: false, offlineVoices: fakeOffline.Voices("fa")).Select(v => v.Id)), "Mana Piper offered for Persian");
         Equal("offline:kokoro:af_heart", VoiceCatalog.DefaultId("en", offCfg, speaks: false, windowsHasIt: false, offlineVoices: fakeOffline.Voices("en")), "Kokoro is default offline English voice");
         var settings = new AppSettings { AiProvider = "offline" };
-        var (ling, _) = Using(new Service((_, _) => Reply("OK")), "offline", key: null, s: settings);
-        var engine = new SpeakEngine(ling, new Translator(ling), new SessionStore(), settings, () => "fa", () => null, new EmptySystemVoice(), fakeOffline);
+        var (ai, _) = Using(new Service((_, _) => Reply("OK")), "offline", key: null, s: settings);
+        var engine = new SpeakEngine(ai, new Translator(ai), new SessionStore(), settings, () => "fa", () => null, new EmptySystemVoice(), fakeOffline);
         Equal("offline:piper:fa_IR-mana-medium", engine.ChosenVoice("fa"), "ChosenVoice picks Mana Piper for Persian");
         Check(await engine.Voice("سلام به همه", "fa", new Sink()), "Piper voiced Persian");
         Equal("piper", engine.LastVoice, "LastVoice recorded as piper");

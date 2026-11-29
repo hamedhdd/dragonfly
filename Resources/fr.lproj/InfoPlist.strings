@@ -1,0 +1,11 @@
+CFBundleName = "Dragonfly";
+CFBundleDisplayName = "Dragonfly";
+NSAudioCaptureUsageDescription = "Dragonfly lit l'audio de votre Mac pour afficher des sous-titres en direct.";
+NSMicrophoneUsageDescription = "Lorsque vous maintenez la touche de parole, Dragonfly utilise le microphone pour traduire vos propos dans la langue de votre interlocuteur. En mode salle, le microphone capte les participants.";
+NSSpeechRecognitionUsageDescription = "Dragonfly utilise la reconnaissance vocale pour convertir l'audio en texte.";
+NSLocalNetworkUsageDescription = "Uniquement pour joindre le serveur d'IA configuré sur votre réseau local. Dragonfly ne recherche aucun autre appareil.";
+NSDocumentsFolderUsageDescription = "Pour enregistrer les notes et la transcription de chaque réunion dans le dossier choisi.";
+NSDesktopFolderUsageDescription = "Pour enregistrer les notes et la transcription de chaque réunion dans le dossier choisi.";
+NSDownloadsFolderUsageDescription = "Pour enregistrer les notes et la transcription de chaque réunion dans le dossier choisi.";
+NSRemovableVolumesUsageDescription = "Pour enregistrer les notes et la transcription de chaque réunion dans le dossier choisi.";
+NSNetworkVolumesUsageDescription = "Pour enregistrer les notes et la transcription de chaque réunion dans le dossier choisi.";

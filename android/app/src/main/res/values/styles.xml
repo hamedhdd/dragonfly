@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Dragonfly" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">#FAF9F7</item>
+        <item name="android:statusBarColor">#FAF9F7</item>
+        <item name="android:navigationBarColor">#FAF9F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#E8552B</item>
+        <item name="android:alertDialogTheme">@style/Dragonfly.Dialog</item>
+    </style>
+
+    <style name="Dragonfly.Dialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:colorAccent">#E8552B</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/Dragonfly.DialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/Dragonfly.DialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/Dragonfly.DialogButton</item>
+    </style>
+
+    <style name="Dragonfly.DialogButton" parent="@android:style/Widget.DeviceDefault.Light.Button.Borderless.Small">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">#E8552B</item>
+    </style>
+
+    <style name="Dragonfly.Translucent" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

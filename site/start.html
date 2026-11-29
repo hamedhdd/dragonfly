@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="{{t.html_lang}}" dir="{{t.dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{t.start_title}}</title>
+<meta name="description" content="{{t.start_desc}}">
+<link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG}}
+<link rel="icon" href="{{ROOT}}icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ROOT}}icon.png">
+<meta name="theme-color" content="#F5F7FA">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Dragonfly">
+<meta property="og:title" content="{{t.start_h1}}">
+<meta property="og:description" content="{{t.start_desc}}">
+<meta property="og:url" content="{{CANONICAL}}">
+<meta property="og:image" content="{{OG_IMAGE}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{t.og_title}}">
+<meta property="og:locale" content="{{t.og_locale}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{FONTS}}">
+<link rel="stylesheet" href="{{ROOT}}style.css?v={{REV}}">
+<script type="application/ld+json">{{JSONLD}}</script>
+</head>
+<body>
+{{HEADER}}
+<main class="start">
+  <section class="wrap page-head">
+    <h1>{{t.start_h1}}</h1>
+    <p class="lead">{{t.start_lead}}</p>
+    <div class="ptabs" role="tablist" aria-label="{{t.start_tabs_label}}">
+      <button type="button" role="tab" id="tab-windows" aria-controls="p-windows" aria-selected="true" data-p="windows">Windows</button>
+      <button type="button" role="tab" id="tab-mac" aria-controls="p-mac" aria-selected="false" data-p="mac">macOS</button>
+      <button type="button" role="tab" id="tab-linux" aria-controls="p-linux" aria-selected="false" data-p="linux">Linux</button>
+      <button type="button" role="tab" id="tab-android" aria-controls="p-android" aria-selected="false" data-p="android">Android</button>
+    </div>
+  </section>
+
+  <!-- Windows -->
+  <div class="pblock on" id="p-windows" role="tabpanel" aria-labelledby="tab-windows" data-p="windows">
+    <p class="wrap preq">{{t.w_req}}</p>
+    <ol class="wrap steps">
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">1</span>
+          <h2>{{t.s1_h}}</h2>
+          <p>{{t.w_s1_p}}</p>
+          <a class="btn btn-dark" href="{{DOWNLOAD}}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg>
+            {{t.dl_windows}}
+          </a>
+        </div>
+        <div class="step-aside">
+          <b>{{t.w_gate_h}}</b>
+          <p>{{t.w_gate_p}}</p>
+          <div class="path"><span>{{t.w_gate_1}}</span><span class="last">{{t.w_gate_2}}</span></div>
+          <p class="note">{{t.w_gate_note}}</p>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <div class="num-row"><span class="num accent" aria-hidden="true">2</span><span class="badge">{{t.s2_badge}}</span></div>
+          <h2>{{t.s2_h}}</h2>
+          <p>{{t.s2_p}}</p>
+          <div class="svc-grid">
+            <div class="svc-card primary">
+              <h3>Google Gemini <span class="tag">{{t.svc_rec_tag}}</span></h3>
+              <p>{{t.svc_gem_p}}</p>
+              <a class="btn btn-accent" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">{{t.svc_gem_btn}}</a>
+            </div>
+            <div class="svc-card">
+              <h3>ParsPack AI Studio</h3>
+              <p>{{t.svc_pp_p}}</p>
+              <a class="btn btn-light" href="https://docs.parspack.com/ai-studio/api-keys/" target="_blank" rel="noopener">{{t.svc_pp_btn}}</a>
+            </div>
+            <div class="svc-card">
+              <h3>{{t.svc_off_h}} <span class="tag offline">{{t.svc_off_tag}}</span></h3>
+              <p>{{t.svc_off_p}}</p>
+              <a class="btn btn-light" href="{{HOME}}#engines">{{t.svc_off_btn}}</a>
+            </div>
+          </div>
+          <p class="note">{{t.svc_more}}</p>
+        </div>
+        <div class="step-aside">
+          <b>{{t.gain_h}}</b>
+          <ul>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span><strong>{{t.gain1_b}}</strong> {{t.gain1_t}}</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span><strong>{{t.gain2_b}}</strong> {{t.gain2_t}}</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span><strong>{{t.gain3_b}}</strong> {{t.gain3_t}}</span></li>
+          </ul>
+          <p class="note">{{t.without_key}}</p>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">3</span>
+          <h2>{{t.w_s3_h}}</h2>
+          <p>{{t.w_s3_p}}</p>
+          <ol class="sub">
+            <li>{{t.w_s3_li1}}</li>
+            <li>{{t.w_s3_li2}}</li>
+            <li>{{t.w_s3_li3}}</li>
+            <li>{{t.w_s3_li4}}</li>
+          </ol>
+        </div>
+        <div class="step-aside">
+          <div class="ui-mock" aria-hidden="true">
+            <div class="ui-mock-bar"><img src="{{ROOT}}icon.png" alt="" width="20" height="20"><span>Dragonfly · {{t.mock_step}}</span></div>
+            <div class="ui-mock-tabs">
+              <span class="active">Google Gemini</span>
+              <span>ParsPack</span>
+              <span>Offline</span>
+              <span>OpenRouter</span>
+              <span>ZenMux</span>
+            </div>
+            <div class="ui-mock-row"><span>{{t.mock_audio}}</span><span class="ui-mock-ok">{{t.mock_ready}}</span></div>
+          </div>
+          <b>{{t.w_s3_aside_h}}</b>
+          <p>{{t.w_s3_aside_p}}</p>
+          <p class="note">{{t.w_s3_note}}</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <!-- macOS -->
+  <div class="pblock" id="p-mac" role="tabpanel" aria-labelledby="tab-mac" data-p="mac">
+    <p class="wrap preq">{{t.start_req}} <a href="{{HOME}}#faq-1">{{t.start_mac_q}}</a></p>
+    <ol class="wrap steps">
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">1</span>
+          <h2>{{t.s1_h}}</h2>
+          <p>{{t.s1_p}}</p>
+          <a class="btn btn-dark" href="{{DOWNLOAD}}">{{t.dl_mac}}</a>
+        </div>
+        <div class="step-aside">
+          <b>{{t.trust_h}}</b>
+          <ul>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>{{t.trust_1}}</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>{{t.trust_2}}</span></li>
+          </ul>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <div class="num-row"><span class="num accent" aria-hidden="true">2</span><span class="badge">{{t.s2_badge}}</span></div>
+          <h2>{{t.s2_h}}</h2>
+          <p>{{t.s2_p}}</p>
+          <p class="note">{{t.svc_more}}</p>
+        </div>
+        <div class="step-aside">
+          <b>{{t.gain_h}}</b>
+          <p>{{t.without_key}}</p>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">3</span>
+          <h2>{{t.s3_h}}</h2>
+          <p>{{t.s3_p}}</p>
+          <ol class="sub">
+            <li>{{t.s3_li1}}</li>
+            <li>{{t.s3_li2}}</li>
+            <li>{{t.s3_li3}}</li>
+            <li>{{t.s3_li4}}</li>
+          </ol>
+        </div>
+        <div class="step-aside">
+          <b>{{t.later1_h}}</b>
+          <p>{{t.later1_p}}</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <!-- Linux -->
+  <div class="pblock" id="p-linux" role="tabpanel" aria-labelledby="tab-linux" data-p="linux">
+    <p class="wrap preq">{{t.l_req}}</p>
+    <ol class="wrap steps">
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">1</span>
+          <h2>{{t.s1_h}}</h2>
+          <p>{{t.l_s1_p}}</p>
+          <code class="cmd">tar xzf Dragonfly-*-Linux.tar.gz &amp;&amp; dragonfly-linux/install.sh</code>
+          <a class="btn btn-dark" href="{{DOWNLOAD}}">{{t.dl_linux}}</a>
+        </div>
+        <div class="step-aside">
+          <b>{{t.l_gate_h}}</b>
+          <p>{{t.l_gate_p}}</p>
+          <p class="note">{{t.l_gate_note}}</p>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <span class="num accent" aria-hidden="true">2</span>
+          <h2>{{t.s2_h}}</h2>
+          <p>{{t.s2_p}}</p>
+          <p class="note">{{t.svc_more}}</p>
+        </div>
+        <div class="step-aside">
+          <b>{{t.l_s3_aside_h}}</b>
+          <p>{{t.l_s3_aside_p}}</p>
+          <p class="note">{{t.l_s3_note}}</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <!-- Android -->
+  <div class="pblock" id="p-android" role="tabpanel" aria-labelledby="tab-android" data-p="android">
+    <p class="wrap preq">{{t.a_req}}</p>
+    <ol class="wrap steps">
+      <li class="step">
+        <div class="step-text">
+          <span class="num" aria-hidden="true">1</span>
+          <h2>{{t.s1_h}}</h2>
+          <p>{{t.a_s1_p}}</p>
+          <a class="btn btn-dark" href="{{DOWNLOAD}}">{{t.dl_android}}</a>
+        </div>
+        <div class="step-aside">
+          <b>{{t.a_gate_h}}</b>
+          <p>{{t.a_gate_p}}</p>
+          <p class="note">{{t.a_gate_note}}</p>
+        </div>
+      </li>
+      <li class="step">
+        <div class="step-text">
+          <span class="num accent" aria-hidden="true">2</span>
+          <h2>{{t.a_s3_h}}</h2>
+          <p>{{t.a_s3_p}}</p>
+          <ol class="sub">
+            <li>{{t.a_s3_li1}}</li>
+            <li>{{t.a_s3_li2}}</li>
+            <li>{{t.a_s3_li3}}</li>
+            <li>{{t.a_s3_li4}}</li>
+          </ol>
+        </div>
+        <div class="step-aside">
+          <b>{{t.a_s3_aside_h}}</b>
+          <p>{{t.a_s3_aside_p}}</p>
+          <p class="note">{{t.a_s3_note}}</p>
+        </div>
+      </li>
+    </ol>
+    <section class="wrap later" aria-labelledby="aguide-t">
+      <h2 id="aguide-t">{{t.a_guide_h}}</h2>
+      <p class="more">{{t.a_guide_p}}</p>
+      <div class="rows">
+        <div class="card"><small>{{t.a_ov_small}} · Android 10–14</small><h3>{{t.a_ov1_h}}</h3><p>{{t.a_ov1_p}}</p></div>
+        <div class="card"><small>{{t.a_ov_small}} · Android 15+</small><h3>{{t.a_ov2_h}}</h3><p>{{t.a_ov2_p}}</p></div>
+        <div class="card"><small>{{t.a_cap_small}}</small><h3>{{t.a_cap_h}}</h3><p>{{t.a_cap_p}}</p></div>
+        <div class="card"><small>{{t.a_meet_small}}</small><h3>{{t.a_meet_h}}</h3><p>{{t.a_meet_p}}</p></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="wrap later" id="proxy" aria-labelledby="proxy-t">
+    <h2 id="proxy-t">{{t.proxy_h}}</h2>
+    <p class="more">{{t.proxy_p}}</p>
+    <div class="rows">
+      <div class="card"><small>{{t.proxy1_small}}</small><h3>{{t.proxy1_h}}</h3><p>{{t.proxy1_p}}</p></div>
+      <div class="card"><small>{{t.proxy2_small}}</small><h3>{{t.proxy2_h}}</h3><p>{{t.proxy2_p}}</p></div>
+      <div class="card"><small>{{t.proxy3_small}}</small><h3>{{t.proxy3_h}}</h3><p>{{t.proxy3_p}}</p></div>
+      <div class="card"><small>{{t.proxy4_small}}</small><h3>{{t.proxy4_h}}</h3><p>{{t.proxy4_p}}</p></div>
+    </div>
+  </section>
+</main>
+{{FOOTER}}
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.ptabs [role=tab]'), blocks = document.querySelectorAll('.pblock');
+  function pick(p, focus) {
+    tabs.forEach(function (b) { var on = b.dataset.p === p; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    blocks.forEach(function (el) { el.classList.toggle('on', el.dataset.p === p); });
+  }
+  tabs.forEach(function (b, i) {
+    b.addEventListener('click', function () { pick(b.dataset.p); history.replaceState(null, '', '#' + b.dataset.p); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.p, true); }
+    });
+  });
+  var want = location.hash.slice(1);
+  pick(['windows', 'mac', 'linux', 'android'].indexOf(want) >= 0 ? want : (window.DRAGONFLY_OS === 'ios' ? 'windows' : window.DRAGONFLY_OS || 'windows'));
+})();
+</script>
+</body>
+</html>

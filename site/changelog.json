@@ -1,0 +1,89 @@
+[
+  {
+    "version": "1.10.1",
+    "date": "2026-11-28",
+    "title": "Dragonfly rebrand, Google Gemini 3, ParsPack AI Studio, and 100% Offline Whisper + Neural TTS",
+    "summary": "Standalone Dragonfly release with Google Gemini (AIza & Vertex AI Express AQ.), ParsPack AI Studio, zero-key offline faster-whisper + Kokoro-82M / Persian Piper ONNX neural voices, and trilingual English, Persian (RTL), and French localization.",
+    "image": null,
+    "items": [
+      {
+        "kind": "new",
+        "platforms": ["windows", "mac", "linux", "android", "ios"],
+        "title": "Dragonfly brand, repository, and custom geometric emblem.",
+        "text": "Published standalone repository at github.com/hamedhdd/dragonfly and website at silversky.ir/dragonfly with a faceted coral-to-teal dragonfly emblem, updated X-Dragonfly-* share signing headers, and dragonfly: 1 Markdown export frontmatter."
+      },
+      {
+        "kind": "new",
+        "platforms": ["windows"],
+        "title": "Google Gemini 3 direct provider with Vertex AI Express (AQ.) routing.",
+        "text": "Connects directly using both Google AI Studio (AIza) and Vertex AI Express (AQ.) API keys with active Gemini 3 Flash models, native Gemini 3.8 Studio TTS voices (Kore, Aoede, Charon, Puck), and accurate HTTP 403 region-block and SERVICE_DISABLED diagnostics."
+      },
+      {
+        "kind": "new",
+        "platforms": ["windows"],
+        "title": "Built-in ParsPack AI Studio provider.",
+        "text": "Added ParsPack AI Studio (ai.parspack.com/v1) to Onboarding and Settings with live catalog discovery for text and audio models."
+      },
+      {
+        "kind": "new",
+        "platforms": ["windows"],
+        "title": "100% Offline Mode with faster-whisper, Kokoro-82M, and Persian Piper ONNX.",
+        "text": "Run local speech recognition (CTranslate2 int8 + Silero VAD) and neural speech synthesis (24 kHz Kokoro-82M for English/French and multi-voice Persian Piper ONNX: Mana, Ganji, Amir) with zero API key required."
+      },
+      {
+        "kind": "new",
+        "platforms": ["windows", "mac", "linux", "android", "ios"],
+        "title": "Trilingual English, Persian (RTL), and French support.",
+        "text": "Added Persian (fa) with automatic per-line RTL rendering and Vazirmatn typography alongside English and French across the app UI, website, and share viewer."
+      },
+      {
+        "kind": "fixed",
+        "platforms": ["windows"],
+        "title": "Automatic loopback audio reconnect after device or audio-service resets.",
+        "text": "Reattaches WASAPI system audio capture automatically when docks are plugged/unplugged or Windows audio services restart, and surfaces clear status notifications if capture stops."
+      }
+    ]
+  },
+  {
+    "version": "1.10.0",
+    "date": "2026-11-10",
+    "title": "Password-protected share links and folder export",
+    "summary": "Share bilingual meeting notes as clean web links with optional PBKDF2 password protection, or automatically export settled meetings to Markdown vaults.",
+    "image": null,
+    "items": [
+      {
+        "kind": "new",
+        "platforms": ["windows", "mac"],
+        "title": "One-click meeting link sharing with optional password lock.",
+        "text": "Uploads only the projected meeting notes or transcript with Ed25519 signed requests, automated credential review, and instant revocation."
+      },
+      {
+        "kind": "new",
+        "platforms": ["windows", "mac", "linux", "android"],
+        "title": "Automatic folder export for Obsidian and Logseq vaults.",
+        "text": "Writes settled meetings as single Markdown files with structured YAML frontmatter and atomic updates whenever records change."
+      }
+    ]
+  },
+  {
+    "version": "1.9.0",
+    "date": "2026-11-04",
+    "title": "Cross-platform desktop and mobile release",
+    "summary": "Unified bilingual meeting architecture across Windows, macOS, Linux, and Android sharing one portable session.json record format.",
+    "image": null,
+    "items": [
+      {
+        "kind": "new",
+        "platforms": ["windows", "linux", "android"],
+        "title": "Native Windows, Linux, and Android apps.",
+        "text": "Shipped native WPF (Windows), GTK 3 + PipeWire (Linux), and Android View apps alongside macOS, all reading and writing byte-compatible session records."
+      },
+      {
+        "kind": "improved",
+        "platforms": ["mac", "linux", "android"],
+        "title": "Local voiceprint speaker identification.",
+        "text": "Identifies speakers locally on-device via Core ML on macOS and C ResNet34 inference on Linux and Android with zero voiceprint uploads."
+      }
+    ]
+  }
+]
