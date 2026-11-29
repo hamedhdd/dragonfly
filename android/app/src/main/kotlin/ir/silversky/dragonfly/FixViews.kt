@@ -191,7 +191,7 @@ object FixViews {
             scope.visibility = if (same != null && same.count > 1) View.VISIBLE else View.GONE
             if (same != null) {
                 heard.text = LF("Heard as %@", same.heard)
-                everywhere.text = LF("All %2$lld places heard as %1$@ in this meeting", same.heard, same.count)
+                everywhere.text = LF("All %2\$lld places heard as %1$@ in this meeting", same.heard, same.count)
             }
             // Only a change made everywhere teaches the word list.
             keep.isEnabled = same == null || same.count <= 1 || everywhere.isChecked

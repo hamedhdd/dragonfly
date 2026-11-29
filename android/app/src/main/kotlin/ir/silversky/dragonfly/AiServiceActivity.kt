@@ -481,7 +481,7 @@ class AiServiceActivity : Activity() {
                 scroll.visibility = if (listed) View.VISIBLE else View.GONE
                 buttons.visibility = if (listed) View.GONE else View.VISIBLE
             }
-            foot.text = if (listed) LF("%1$@ lists %2$lld models", host, all.size) else L("This address lists no models. Type the name.")
+            foot.text = if (listed) LF("%1$@ lists %2\$lld models", host, all.size) else L("This address lists no models. Type the name.")
             list.removeAllViews()
             if (!listed) return
             val matches = if (q.isEmpty()) all else all.filter { it.contains(q, ignoreCase = true) }
