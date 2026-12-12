@@ -58,7 +58,7 @@ dragonfly/
 │   │   ├── Setup.cs                        # Single-exe self-installer decision & shortcut metadata (`Dragonfly`)
 │   │   ├── Support.cs                      # `Languages` (EN/FA/FR, script validation `InScript`, RTL detection `IsRtlText`), `Wav`, `Paths`
 │   │   ├── Strings.cs                      # English-native localization loader (`en` default/fallback + `fa`/`fr` overlays, zero Chinese)
-│   │   └── Settings.cs                     # JSON persistence (`settings.json`, default `AiProvider = "gemini"`)
+│   │   └── Settings.cs                     # JSON persistence (`settings.json`, default `AiProvider = "gemini"`, Windows `ListenSourceValue` defaults to `ListenSource.Both`)
 │   ├── src/Dragonfly/                      # Native Windows WPF desktop app (net10.0-windows10.0.19041.0, pure C# UI)
 │   │   ├── Assets/dragonfly.ico            # Multi-size (16–256px) transparent rounded-square Dragonfly icon
 │   │   ├── App.cs                          # `Program`, `Controller` lifecycle (tray, hotkeys, `AI`, `PiperVoice`, `OfflineServerHost`), `DebugServer`

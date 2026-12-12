@@ -601,6 +601,9 @@ static class Tests
         store.Delete(s.Id);
         Equal(ListenSource.System, ListenSource.Parse("mac"), "an unknown value is the computer's audio");
         Equal(ListenSource.Both, ListenSource.Parse("both"), "both");
+        var defaults = new AppSettings();
+        Equal(ListenSource.Both, defaults.Listens, "Windows starts with mic enabled by default");
+        Check(defaults.HearsBoth, "HearsBoth is true by default");
     }
 
     public static void RenameLikeTheMac()

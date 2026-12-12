@@ -458,8 +458,9 @@ sealed class Controller
     public void SetFakeEcho(bool? on) { fakeEcho = on; if (Listen.Echo is { } e) e.Gate.Forced = on; Log.Debug($"room: echo sim {on?.ToString() ?? "real"}"); }
 
     /// Turn mic on / Turn mic off (AppModel.setMic on the Mac): the PC's audio is always heard; the mic
-    /// adds the people in the room to the same meeting. Not kept for the next launch: listening
-    /// never starts with the microphone open. Turning it on while nothing is heard starts listening.
+    /// adds the people in the room to the same meeting. Windows starts with the microphone enabled
+    /// by default (`ListenSource.Both`), and the user can toggle it off before or during a meeting
+    /// (not persisted across launches). Turning it on while nothing is heard starts listening.
     public bool MicOn => Settings.HearsBoth;
 
     public void SetMic(bool on)

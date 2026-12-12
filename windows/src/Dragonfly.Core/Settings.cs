@@ -31,9 +31,9 @@ public sealed class AppSettings
     [JsonPropertyName("aiCustomNotesOwn")] public bool AiCustomNotesOwn { get; set; }
     [JsonPropertyName("aiCustomNotesBase")] public string AiCustomNotesBase { get; set; } = "";
     [JsonIgnore] public bool GoogleOff => AiProvider == "custom" && AiCustomOnly;
-    /// Turn mic on: "both" while the mic is on, else "system" (the Mac's listenSource values; "room",
-    /// the mic alone, is the Mac's on macOS 14/15). Not saved: every launch starts with the mic off.
-    [JsonIgnore] public string ListenSourceValue { get; set; } = ListenSource.System;
+    /// Turn mic on: "both" while the mic is on (default on Windows so starting listening captures
+    /// both PC audio and the room microphone), else "system". Not persisted across launches.
+    [JsonIgnore] public string ListenSourceValue { get; set; } = ListenSource.Both;
     [JsonIgnore] public string Listens => ListenSource.Parse(ListenSourceValue);
     [JsonIgnore] public bool ListensToRoom => Listens == ListenSource.Room;
     [JsonIgnore] public bool HearsBoth => Listens == ListenSource.Both;

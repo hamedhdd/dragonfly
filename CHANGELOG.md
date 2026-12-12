@@ -2,6 +2,12 @@
 
 All notable changes to **Dragonfly** are documented in this file following [Keep a Changelog](https://keepachangelog.com/) conventions.
 
+## [1.10.3] — 2026-12-12
+
+### Changed
+- **Windows Default Microphone Capture**:
+  - Updated `AppSettings.ListenSourceValue` in `windows/src/Dragonfly.Core/Settings.cs` to default to `ListenSource.Both` on Windows so starting listening automatically enables both PC audio (`SystemAudioTap`) and the room microphone (`StartRoomSide`), while still letting users toggle the microphone off at any time and falling back gracefully to PC audio alone if no microphone is present or permission is denied.
+
 ## [1.10.2] — 2026-11-29
 
 ### Added

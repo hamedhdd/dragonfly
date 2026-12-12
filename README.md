@@ -48,7 +48,7 @@
   - **Piper ONNX Multi-Voice (Offline)** for Persian (`Mana`, `Ganji`, `Amir`) plus English & French fallbacks, served via a single warm hidden Python worker (`windows/tools/piper_worker.py`).
   - Speaks directly into **VB-Cable (`CABLE Input`)** so Zoom, Microsoft Teams, Google Meet, Discord, or any meeting app hears your translated voice via `CABLE Output`.
 - **Silent, Private Desktop Architecture**:
-  - **WASAPI Process Loopback** captures system audio while excluding Dragonfly itself (no bots join your meeting).
+  - **WASAPI Process Loopback + Default Room Mic**: Captures system audio (excluding Dragonfly itself) and enables room microphone capture (`ListenSource.Both`) by default when starting listening on Windows (with one-click toggle and graceful fallback if no mic is available).
   - **Capture-Excluded Notes & Subtitles** (`WDA_EXCLUDEFROMCAPTURE` + `WS_EX_NOACTIVATE`) never steal focus or appear in screen sharing by default.
   - **On-Device Speaker Diarization** via bundled int8 WeSpeaker ResNet34-LM (`voiceprint.onnx`) running locally on Windows ML.
   - **Local-First Storage & Encryption**: API keys are DPAPI-sealed per Windows user (`%APPDATA%\Dragonfly\ai-key-<provider>`); meetings save as JSON + AAC recordings (`system.m4a`) with optional auto-export to Obsidian/Markdown folders.
