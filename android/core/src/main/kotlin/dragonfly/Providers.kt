@@ -78,6 +78,8 @@ object Providers {
             Model("whisper-small", "Balanced"),
             Model("whisper-base", "Fastest"),
             Model("whisper-medium", "More accurate"),
+            Model("tinyasr-en-fa", "TinyASR Persian + English (fast, 36 MB)"),
+            Model("tinyasr-fa", "TinyASR Persian (fast, 34 MB)"),
         ),
         voiceModels = emptyList(), voices = emptyList(), spacing = 0.05,
     )

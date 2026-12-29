@@ -333,10 +333,10 @@ class Overlay(private val app: DragonflyApp) {
                 line == null -> box.addView(ui.text(L("Waiting for speech…"), 15f, if (dark) Palette.onScrim else Palette.secondary).apply { setPadding(ui.dp(if (dark) 0 else 14), ui.dp(10), 0, ui.dp(10)) })
                 dark -> {
                     val col = ui.stack(4)
-                    // My line (Speak) says so, as the Mac's subtitle bar does.
-                    if (!line.dst.isNullOrEmpty() && line.dst != line.shown) col.addView(ui.text(NotesViews.said(line), 13f, Palette.onScrim, lines = 2))
+                    val translated = !line.dst.isNullOrEmpty() && line.dst != line.shown && line.dst != line.src
+                    if (translated) col.addView(ui.text(NotesViews.said(line), 13f, Palette.onScrim, lines = 2))
                     else if (line.speaker == "me") col.addView(ui.text(L("You · interpreted"), 13f, Palette.onScrim))
-                    col.addView(ui.text(line.dst ?: line.shown, 20f, Color.WHITE, bold = true, lines = 3).apply { leading(1.2f) })
+                    col.addView(ui.text(if (translated) line.dst!! else line.shown, 20f, Color.WHITE, bold = true, lines = 3).apply { leading(1.2f) })
                     box.addView(col)
                 }
                 else -> box.addView(NotesViews.liveCard(ui, app, line, 18f, Palette.ground, lines = 3, dots = false).apply { setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12)) })

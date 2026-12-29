@@ -166,6 +166,7 @@ final class NotesEngine: ObservableObject {
     /// A language change that arrived while another update was running: rewrite after it.
     private var pendingRewrite: String?
     private var lastAttempt = Date.distantPast
+    private var failures = 0
     private var freshGeneration = 0
     static let interval: TimeInterval = 45
     /// The most topics the final notes have (the prompt says so too; the model doesn't always listen).
@@ -173,10 +174,18 @@ final class NotesEngine: ObservableObject {
     /// The most topics live notes have. Past this, the two shortest neighbouring settled topics
     /// are joined instead, so the newest can start.
     static let liveMaxTopics = 12
+    /// A topic title longer than this is truncated at a join boundary (or with "…").
+    nonisolated static let topicTitleLimit = 48
     /// A topic summary longer than this is a log the model kept appending to, not one sentence.
-    static let topicSummaryLimit = 160
+    nonisolated static let topicSummaryLimit = 160
     /// How many of the last topics a live update may rewrite; earlier ones stay as they are.
     static let editableTopics = 2
+    /// Maximum new transcript lines sent per live update so catching up stays bounded.
+    static let liveBatch = 60
+
+    static func retryAfter(_ failures: Int) -> TimeInterval { interval * Double(1 << min(max(failures - 1, 0), 3)) }
+
+    static func liveEnd(covered: Int, count: Int) -> Int { min(count, min(covered, count) + liveBatch) }
 
     init(ai: AIClient, store: SessionStore) {
         self.ai = ai
@@ -197,6 +206,7 @@ final class NotesEngine: ObservableObject {
         fresh = []
         state = ai.hasKey ? .idle : .noKey
         lastAttempt = Date()
+        failures = 0
         timer?.invalidate()
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -270,9 +280,10 @@ final class NotesEngine: ObservableObject {
         if state == .unreachable, ai.aiCheck.failure?.reason != .unreachable, ai.aiCheck.failure?.reason != .blocked { state = .idle }
         guard let id = sessionID, !inFlight else { return }
         guard let s = store.session(id), s.lines.count > notes.covered else { return }
-        // First notes as soon as there is something to say, then every 45 s.
-        let due = notes.isEmpty ? (s.lines.count >= 3 || Date().timeIntervalSince(lastAttempt) > 20)
-                                : Date().timeIntervalSince(lastAttempt) >= Self.interval
+        // First notes as soon as there is something to say, then every 45 s (backing off on failures).
+        let since = Date().timeIntervalSince(lastAttempt)
+        let due = failures > 0 ? since >= Self.retryAfter(failures)
+                : notes.isEmpty ? (s.lines.count >= 3 || since > 20) : since >= Self.interval
         if due { Task { await update(id, final: false) } }
     }
 
@@ -307,8 +318,9 @@ final class NotesEngine: ObservableObject {
             }
         }
 
-        let lines = Array(session.lines.prefix(upto ?? session.lines.count))
         let base = final || fresh ? MeetingNotes() : (id == shownID ? notes : session.notes ?? MeetingNotes())
+        let end = upto ?? (final || fresh ? session.lines.count : Self.liveEnd(covered: base.covered, count: session.lines.count))
+        let lines = Array(session.lines.prefix(end))
         let from = final ? 0 : min(base.covered, lines.count)
         let lang = language(id)
         let names = TranscriptExport.voices ? SpeakerLabels.names(session) : [:]
@@ -332,7 +344,8 @@ final class NotesEngine: ObservableObject {
                 debugLog("notes: \(final ? "final" : "live") reply not in \(lang) (attempt \(attempt)), dropped")
             }
             guard var next else {
-                debugLog("notes: no usable reply, kept the previous notes")
+                if !final { failures += 1 }
+                debugLog("notes: no usable reply, kept the previous notes, next try in \(Int(Self.retryAfter(failures))) s")
                 state = .failed
                 return
             }
@@ -350,6 +363,7 @@ final class NotesEngine: ObservableObject {
             if next.title == nil, !fresh { next.title = (id == shownID ? notes : session.notes)?.title }
             next.covered = lines.count
             next.updatedAt = Date()
+            if !final { failures = 0 }
             next.final = final
             if id == shownID {
                 markFresh(old: notes, new: next, final: final)
@@ -369,6 +383,7 @@ final class NotesEngine: ObservableObject {
             debugLog("notes: update can't reach the service")
             state = .unreachable
         } catch {
+            if !final { failures += 1 }
             debugLog("notes: update failed \(error)")
             state = .failed
         }
@@ -452,12 +467,22 @@ final class NotesEngine: ObservableObject {
         let own = returned.filter { !fixed.contains($0.title) }
         var tail = kept.isEmpty ? own : Array(own.suffix(old.count - kept.count + 1))
         guard !tail.isEmpty else { return old }
-        for i in tail.indices { tail[i].summary = shortened(tail[i].summary) }
+        var floor = kept.last?.start ?? 0
+        for i in tail.indices {
+            tail[i].title = shortenedTitle(tail[i].title)
+            tail[i].summary = shortened(tail[i].summary)
+            if tail[i].start < floor { tail[i].start = floor }
+            if let times = tail[i].pointTimes {
+                let valid = times.map { t -> Double? in guard let t, t >= floor else { return nil }; return t }
+                tail[i].pointTimes = valid.contains { $0 != nil } ? valid : nil
+            }
+            floor = tail[i].start
+        }
         tail = capped(tail, to: liveMaxTopics - min(kept.count, 1))
         while kept.count + tail.count > liveMaxTopics, kept.count >= 2 {
             // The pair spanning the least time, its end being the next topic's start.
             let ends = kept.dropFirst().map(\.start) + [tail[0].start]
-            let i = (0..<kept.count - 1).min { ends[$0 + 1] - kept[$0].start < ends[$1 + 1] - kept[$1].start }!
+            let i = (0..<kept.count - 1).min { max(0, ends[$0 + 1] - kept[$0].start) < max(0, ends[$1 + 1] - kept[$1].start) }!
             kept[i] = joined(kept[i], kept[i + 1])
             kept.remove(at: i + 1)
         }
@@ -470,10 +495,51 @@ final class NotesEngine: ObservableObject {
         let fromA = min(a.points.count, max(2, 4 - b.points.count))
         let fromB = min(b.points.count, 4 - fromA)
         let times = (0..<fromA).map(a.pointTime) + (0..<fromB).map(b.pointTime)
-        let gap = a.summary.last.map { "\u{3002}\u{ff01}\u{ff1f}\u{ff1b}".contains($0) } ?? true ? "" : " "
-        return NoteTopic(start: a.start, title: "\(a.title) / \(b.title)", summary: a.summary + gap + b.summary,
+        return NoteTopic(start: a.start, title: shortenedTitle("\(a.title) / \(b.title)"),
+                         summary: joinedSummary(a.summary, b.summary),
                          points: Array(a.points.prefix(fromA) + b.points.prefix(fromB)), fishbone: a.fishbone ?? b.fishbone,
                          pointTimes: times.contains { $0 != nil } ? times : nil)
+    }
+
+    nonisolated static func shortenedTitle(_ title: String) -> String {
+        let limit = topicTitleLimit
+        let parts = title.components(separatedBy: " / ")
+            .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "…")) }
+            .filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return title }
+        if parts.count == 1 {
+            let one = parts[0]
+            return one.count <= limit ? one : String(one.prefix(limit)).trimmingCharacters(in: .whitespaces) + "…"
+        }
+        var kept: [String] = []
+        var length = 0
+        for p in parts {
+            let next = kept.isEmpty ? p.count : length + 3 + p.count
+            if !kept.isEmpty && next > limit { break }
+            kept.append(p)
+            length = next
+        }
+        let joined = kept.joined(separator: " / ")
+        if kept.count < parts.count {
+            let base = joined.count > limit ? String(joined.prefix(limit)).trimmingCharacters(in: .whitespaces) : joined
+            return base + "…"
+        }
+        return joined
+    }
+
+    static func joinedSummary(_ a: String, _ b: String) -> String {
+        let limit = topicSummaryLimit
+        if a.isEmpty { return shortened(b) }
+        if b.isEmpty { return shortened(a) }
+        let gap = a.last.map { "\u{3002}\u{ff01}\u{ff1f}\u{ff1b}".contains($0) } ?? true ? "" : " "
+        let combined = a + gap + b
+        guard combined.count > limit else { return combined }
+        let head = combined.prefix(limit)
+        if let end = head.lastIndex(where: { "\u{3002}\u{ff01}\u{ff1f}\u{ff1b}.!?;".contains($0) }),
+           head.distance(from: head.startIndex, to: end) >= 10 {
+            return String(head[...end])
+        }
+        return shortened(combined)
     }
 
     /// Terms keep only the heard forms the recognizer really wrote (`src`). The notes read lines
@@ -487,7 +553,7 @@ final class NotesEngine: ObservableObject {
     }
 
     /// A runaway topic summary cut back to its first sentence (or to the limit, with "...").
-    static func shortened(_ summary: String) -> String {
+    nonisolated static func shortened(_ summary: String) -> String {
         guard summary.count > topicSummaryLimit else { return summary }
         let head = summary.prefix(topicSummaryLimit)
         if let end = head.dropFirst(10).firstIndex(where: { "\u{3002}\u{ff01}\u{ff1f}\u{ff1b}.!?;".contains($0) }) { return String(head[...end]) }
@@ -513,17 +579,47 @@ final class NotesEngine: ObservableObject {
         var known: [String: Double] = [:]
         for t in old.topics { for (i, p) in t.points.enumerated() { if let x = t.pointTime(i) { known[p] = x } } }
         for (ti, t) in new.topics.enumerated() {
+            let floor = ti > 0 ? new.topics[ti - 1].start : 0
+            if new.topics[ti].start < floor { new.topics[ti].start = floor }
             // A point keeps the time it was first heard: a later mention never moves it later.
-            let times = t.points.enumerated().map { i, p in [t.pointTime(i), known[p]].compactMap { $0 }.min() }
+            let times = t.points.enumerated().map { i, p -> Double? in
+                [t.pointTime(i), known[p]].compactMap { $0 }.filter { $0 >= floor }.min()
+            }
             new.topics[ti].pointTimes = times.contains { $0 != nil } ? times : nil
             // The reply dates a topic from the lines it cites now, often only the latest: it starts no
             // later than its first point, or its range runs minutes past what was said in it.
-            if let first = times.compactMap({ $0 }).min(), first < t.start { new.topics[ti].start = first }
+            if let first = times.compactMap({ $0 }).min(), first < new.topics[ti].start { new.topics[ti].start = max(floor, first) }
         }
-        let items = Dictionary((old.conclusions + old.todos).compactMap { i in i.t.map { (i.text, $0) } }, uniquingKeysWith: { a, _ in a })
+        let items = Dictionary((old.conclusions + old.todos).compactMap { i -> (String, (Double?, Int))? in
+            guard i.t != nil || i.support > 0 else { return nil }
+            return (i.text, (i.t, i.support))
+        }, uniquingKeysWith: { a, _ in a })
         func earliest(_ a: Double?, _ b: Double?) -> Double? { [a, b].compactMap { $0 }.min() }
-        for i in new.conclusions.indices { new.conclusions[i].t = earliest(new.conclusions[i].t, items[new.conclusions[i].text]) }
-        for i in new.todos.indices { new.todos[i].t = earliest(new.todos[i].t, items[new.todos[i].text]) }
+        for i in new.conclusions.indices {
+            if let prev = items[new.conclusions[i].text] {
+                new.conclusions[i].t = earliest(new.conclusions[i].t, prev.0)
+                if new.conclusions[i].support == 0 { new.conclusions[i].support = prev.1 }
+            }
+        }
+        for i in new.todos.indices {
+            if let prev = items[new.todos[i].text] {
+                new.todos[i].t = earliest(new.todos[i].t, prev.0)
+                if new.todos[i].support == 0 { new.todos[i].support = prev.1 }
+            }
+        }
+        let branches = Dictionary(old.topics.compactMap(\.fishbone).flatMap(\.branches).compactMap { b -> (String, (Double?, Int))? in
+            guard b.t != nil || b.support > 0 else { return nil }
+            return ("\(b.label)\u{1F}\(b.detail)", (b.t, b.support))
+        }, uniquingKeysWith: { a, _ in a })
+        for ti in new.topics.indices where new.topics[ti].fishbone != nil {
+            for bi in new.topics[ti].fishbone!.branches.indices {
+                let b = new.topics[ti].fishbone!.branches[bi]
+                if let prev = branches["\(b.label)\u{1F}\(b.detail)"] {
+                    new.topics[ti].fishbone!.branches[bi].t = earliest(b.t, prev.0)
+                    if b.support == 0 { new.topics[ti].fishbone!.branches[bi].support = prev.1 }
+                }
+            }
+        }
     }
 
     // MARK: Prompt
@@ -563,7 +659,7 @@ final class NotesEngine: ObservableObject {
         if context < from {
             p += "Already covered (context only):\n" + (context..<from).map(line).joined(separator: "\n") + "\n\n"
         }
-        p += "\(final ? "Transcript" : "New lines") (id, mm:ss, speaker Them=the other side / You=me / a name or Speaker N=one person on the other side, told apart by voice and possibly wrong / Unidentified=someone on the other side not identified, text). Speech recognition makes mistakes, often in names: correct them from context, and write a public figure's name as the news spells it.\n"
+        p += "\(final ? "Transcript" : "New lines") (exact line id as shown in brackets\(from > 0 ? ", starting at L\(from + 1)" : ""), mm:ss, speaker Them=the other side / You=me / a name or Speaker N=one person on the other side, told apart by voice and possibly wrong when several people share a mic / Unidentified=someone on the other side not identified, text). Speech recognition makes mistakes, often in names: correct them from context, and write a public figure's name as the news spells it. Distinguish greetings (\"Hi everyone, hi Sarah, I'm Tom\" means the speaker is Tom, not Sarah), and if a new person introduces themselves under an existing Speaker N, attribute their remarks to their own name.\n"
         p += (from..<lines.count).map(line).joined(separator: "\n")
         // The model splits too eagerly when only told how long a topic should be: say plainly
         // whether this update may start one.
@@ -597,9 +693,9 @@ final class NotesEngine: ObservableObject {
         - Topics in time order, \(frozen > 0 ? "returning only the topics in the current notes and at most one new one after them" : "at most \(maxTopics) in total"). A topic is a stretch of the meeting, usually 3-10 minutes, not a single remark: start a new one only when the subject clearly changes and the current topic started at least 2 minutes before the newest line\(final ? "" : "; add at most one new topic per update"). Otherwise add to the current one, and merge small neighbouring topics. Keep earlier topics as they are unless new lines correct them. The last topic is the one being discussed now.
         - A topic's summary is one sentence on the whole topic, at most 25 words or 40 CJK characters: as the topic grows, rewrite it; never append to it or narrate what came next ("then", "later", "also").
         - At most 4 points per topic, each one short phrase. Merge rather than repeat.
-        - At most 5 conclusions and only real to-dos (often none).
-        - Add a fishbone only to a topic that discusses causes, reasons or factors (3-5 branches); otherwise null.
-        - Every topic, point, branch, conclusion and to-do needs evidence: the ids of the lines that say it. Never state anything the transcript does not say.
+        - At most 5 conclusions across the whole meeting (keep important earlier takeaways rather than replacing them with minor remarks from the last lines) and only real to-dos (often none).
+        - Add a fishbone (with a clear non-empty question and 3-5 branches) only to a topic that genuinely analyses multiple causes, reasons or factors of a problem; leave it null on introductions, narratives and most topics.
+        - Every topic, point, branch, conclusion and to-do needs evidence: the exact bracketed ids (e.g. L12) of the lines that say it. Never state anything the transcript does not say. Never write raw labels like "Unidentified" in the notes.
         - terms: at most 10 in total, replacing less useful ones rather than adding: first names the transcript misspells (heard), then the people, places and jargon a reader would not know. Leave out what everyone knows (a famous company, index or politician) unless it was misheard. name is the correct spelling in the transcript's language (no translation in brackets); heard lists only the wrong forms the transcript used, and only of that same thing: a name said again and again in one spelling that context doesn't tie to a known one is a thing of its own, its own term with that spelling, not a mishearing of a similar name; note is a few words.
         - Write the meeting title and every summary, title, point, branch, conclusion and to-do in \(language), even when the transcript is in another language. Only term names keep the transcript's spelling.
         - Write about what was said, never about the transcript or recognition quality.
@@ -748,13 +844,19 @@ final class NotesEngine: ObservableObject {
             guard !title.isEmpty else { return nil }
             var fish: Fishbone?
             if let f = t["fishbone"] as? [String: Any] {
-                let branches = (f["branches"] as? [[String: Any]] ?? []).compactMap { b -> FishboneBranch? in
+                let branches = Array((f["branches"] as? [[String: Any]] ?? []).compactMap { b -> FishboneBranch? in
                     let label = str(b["label"])
+                    let ev = support(b["evidence"])
+                    let prev = (b["support"] as? Int) ?? (b["support"] as? NSNumber)?.intValue ?? 0
+                    let bt = time(b["evidence"]) ?? num(b["t"])
                     // From its lines, as a point's: the model's own "t" came back past the meeting's end.
-                    return label.isEmpty ? nil : FishboneBranch(label: label, detail: str(b["detail"]), t: time(b["evidence"]) ?? num(b["t"]),
-                                                                support: support(b["evidence"]))
+                    return label.isEmpty ? nil : FishboneBranch(label: label, detail: str(b["detail"]), t: bt,
+                                                                support: ev > 0 ? ev : (bt != nil ? max(0, prev) : 0))
+                }.prefix(5))
+                let question = str(f["question"])
+                if branches.count >= 2, !question.isEmpty || branches.contains(where: { $0.support > 0 }) {
+                    fish = Fishbone(question: question, branches: branches)
                 }
-                if branches.count >= 2 { fish = Fishbone(question: str(f["question"]), branches: branches) }
             }
             // Points come as {"text", "evidence"} (or plain strings from older replies).
             var points: [String] = [], pointTimes: [Double?] = []

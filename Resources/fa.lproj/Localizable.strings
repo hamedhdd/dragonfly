@@ -464,3 +464,11 @@
 "valid for 1 year" = "معتبر تا ۱ سال";
 "“%@” already belongs to %@" = "«%@» از قبل به %@ تعلق دارد";
 "‹ Use AI instead" = "‹ بازگشت به AI";
+"Meeting ended; draft notes saved" = "جلسه پایان یافت؛ یادداشت پیش‌نویس ذخیره شد";
+"Write Full Notes" = "نوشتن یادداشت کامل";
+"Rewrite Notes" = "بازنویسی یادداشت";
+"Copy Record ID" = "کپی شناسه جلسه";
+"Writing full notes…" = "در حال نوشتن یادداشت کامل…";
+"Draft notes · full notes not yet written" = "یادداشت پیش‌نویس · نسخه کامل هنوز نوشته نشده";
+"Add Key" = "افزودن کلید";
+"Why" = "چرا";

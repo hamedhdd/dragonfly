@@ -88,6 +88,7 @@ public sealed class AppSettings
     /// The startup notification that VB-Cable holds the speaker was shown (CableDefaults.ShouldNotify);
     /// cleared when a real speaker is back.
     [JsonPropertyName("cableSpeakerNotified")] public bool CableSpeakerNotified { get; set; }
+    [JsonPropertyName("diagnostics")] public bool Diagnostics { get; set; }
 
     [JsonIgnore] public string TargetCode => Target == "system" ? Languages.FromSystem(CultureInfo.CurrentUICulture.Name) : Target;
     /// The AI service in use, its address and models (what AIClient calls with).

@@ -91,8 +91,10 @@ class VoiceClusterer:
     closest voice when similar enough; a long line unlike every voice starts a new one; anything else
     stays unlabelled ("Them"). Tuned on AMI dev meetings."""
     NEW_SECONDS = 2.0
-    JOIN = 0.5
-    START_NEW = 0.5
+    JOIN = 0.56
+    START_NEW = 0.52
+    ADAPT_SECONDS = 1.5
+    ADAPT_SIMILARITY = 0.64
 
     def __init__(self):
         self.sums: list = []
@@ -113,7 +115,8 @@ class VoiceClusterer:
             if sim > best_sim:
                 best_sim, best = sim, i
         if best >= 0 and best_sim >= self.JOIN:
-            self.sums[best] = [a + b for a, b in zip(self.sums[best], v)]
+            if seconds >= self.ADAPT_SECONDS and best_sim >= self.ADAPT_SIMILARITY:
+                self.sums[best] = [a + b for a, b in zip(self.sums[best], v)]
             return best
         if seconds >= self.NEW_SECONDS and (not self.sums or best_sim < self.START_NEW):
             self.sums.append(list(v))
@@ -282,6 +285,10 @@ def named(notes, shown: dict):
     for t in n.topics:
         t.title, t.summary = swap(t.title), swap(t.summary)
         t.points = [swap(p) for p in t.points]
+        if t.fishbone is not None:
+            t.fishbone.question = swap(t.fishbone.question)
+            for b in t.fishbone.branches:
+                b.label, b.detail = swap(b.label), swap(b.detail)
     for c in n.conclusions:
         c.text, c.owner = swap(c.text), swap(c.owner)
     for t in n.todos:
@@ -337,7 +344,11 @@ INSTRUCTION = (
     "Who are the people labelled Speaker N? Name one only when the transcript makes it clear: they "
     "introduce themselves on a line labelled with their own Speaker N; someone addresses them by name just "
     "before or after they speak (\"Thanks, George\" right after Speaker 1's answer: Speaker 1 is George); "
-    "or others name them as they speak. A name on a Them line, or far from any line of Speaker N (an advert, "
+    "or others name them as they speak. Greeting someone else at the start of their own turn (\"Hi Sarah, "
+    "I'm Tom\" or \"大家好，肖老师好，我是左屏\") names the person greeted, not the speaker (the speaker is Tom / 左屏). "
+    "Never invent or extrapolate a nickname from a common word. "
+    "If two different people introduce themselves on lines with the same Speaker N, leave that Speaker N out. "
+    "A name on a Them line, or far from any line of Speaker N (an advert, "
     "a clip, people introducing themselves on another show), is not theirs. Speech recognition writes "
     "names by ear and often misspells them: for a public figure (an official, an executive, a presenter) "
     "recognisable from the name and what is said, write the name as the news spells it (\"Jensen Hwang\" "
@@ -348,14 +359,26 @@ INSTRUCTION = (
 EVIDENCE_REACH = 2  # "Okay, Amos, thank you" comes right after Amos's last words
 
 
+def sample(lines) -> list:
+    """Keep the opening 120 lines (introductions) plus the latest 280 lines in long meetings."""
+    return list(lines) if len(lines) <= 400 else list(lines[:120]) + list(lines[-280:])
+
+
+def is_self_greeting(name: str, text: str) -> bool:
+    """Reject a name greeted as "<name>好" unless the line explicitly introduces the speaker as it."""
+    if "%s好" % name not in text:
+        return False
+    return not any(p in text for p in ("叫%s" % name, "是%s" % name, "叫我%s" % name))
+
+
 def content(s) -> str | None:
-    """The transcript as the AI sees it, newest 400 lines, with speaker labels; None when no voices are shown."""
+    """The transcript as the AI sees it (sampled up to 400 lines), with speaker labels; None when no voices are shown."""
     nums = numbers(s.lines)
     if not nums:
         return None
     out = ["Meeting transcript. Speakers: You = the user; Speaker N = one person on the other side, told apart by voice; "
            "Them = someone on the other side, not identified.\n"]
-    for i, l in enumerate(s.lines[-400:]):
+    for i, l in enumerate(sample(s.lines)):
         who = "You" if l.speaker == "me" else ("Speaker %d" % nums[l.id] if l.id in nums else "Them")
         out.append("[L%d %s %s] %s\n" % (i + 1, clock(l.t), who, l.shown))
     return "".join(out)
@@ -375,7 +398,7 @@ def read(reply: str, s):
     if not isinstance(lst, list):
         return {}, {}
     voice_of = {n: v for v, n in voice_numbers(s.lines).items()}
-    lines = s.lines[-400:]
+    lines = sample(s.lines)
 
     def count(v):
         return sum(1 for l in s.lines if l.voice == v)
@@ -400,7 +423,8 @@ def read(reply: str, s):
             digits += c
         i = int(digits) - 1 if digits else -1
         near = lines[max(0, i - EVIDENCE_REACH):i + EVIDENCE_REACH + 1] if 0 <= i < len(lines) else []
-        if not any(l.speaker == "them" and l.voice == v for l in near):
+        if not (0 <= i < len(lines)) or (lines[i].voice == v and is_self_greeting(name, lines[i].shown)) \
+                or not any(l.speaker == "them" and l.voice == v for l in near):
             refuted[v] = name
             continue
         other = next((k for k, g in found.items() if g.name == name), None)

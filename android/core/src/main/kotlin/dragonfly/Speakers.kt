@@ -38,8 +38,10 @@ class VoiceClusterer {
             if (sim > bestSim) { bestSim = sim; best = i }
         }
         if (best >= 0 && bestSim >= JOIN) {
-            val s = sums[best]
-            for (k in s.indices) s[k] += v[k]
+            if (seconds >= ADAPT_SECONDS && bestSim >= ADAPT_SIMILARITY) {
+                val s = sums[best]
+                for (k in s.indices) s[k] += v[k]
+            }
             return best
         }
         if (seconds >= NEW_SECONDS && (sums.isEmpty() || bestSim < START_NEW)) {
@@ -51,8 +53,10 @@ class VoiceClusterer {
 
     companion object {
         const val NEW_SECONDS = 2.0
-        const val JOIN = 0.5f
-        const val START_NEW = 0.5f
+        const val JOIN = 0.56f
+        const val START_NEW = 0.52f
+        const val ADAPT_SECONDS = 1.5
+        const val ADAPT_SIMILARITY = 0.64f
     }
 }
 
@@ -127,7 +131,11 @@ class SpeakerNamer(private val ai: AIClient, private val store: SessionStore) {
         const val INSTRUCTION = "Who are the people labelled Speaker N? Name one only when the transcript makes it clear: they " +
             "introduce themselves on a line labelled with their own Speaker N; someone addresses them by name just " +
             "before or after they speak (\"Thanks, George\" right after Speaker 1's answer: Speaker 1 is George); " +
-            "or others name them as they speak. A name on a Them line, or far from any line of Speaker N (an advert, " +
+            "or others name them as they speak. Greeting someone else at the start of their own turn (\"Hi Sarah, " +
+            "I'm Tom\" or \"大家好，肖老师好，我是左屏\") names the person greeted, not the speaker (the speaker is Tom / 左屏). " +
+            "Never invent or extrapolate a nickname from a common word (e.g. \"庞杂\" is an adjective, not a name \"庞哥\"). " +
+            "If two different people introduce themselves on lines with the same Speaker N, leave that Speaker N out. " +
+            "A name on a Them line, or far from any line of Speaker N (an advert, " +
             "a clip, people introducing themselves on another show), is not theirs. Speech recognition writes " +
             "names by ear and often misspells them: for a public figure (an official, an executive, a presenter) " +
             "recognisable from the name and what is said, write the name as the news spells it (\"Jensen Hwang\" " +
@@ -138,6 +146,14 @@ class SpeakerNamer(private val ai: AIClient, private val store: SessionStore) {
         /// "Okay, Amos, thank you" comes right after Amos's last words.
         const val EVIDENCE_REACH = 2
 
+        fun sample(lines: List<TranscriptLine>): List<TranscriptLine> =
+            if (lines.size <= 400) lines else lines.take(120) + lines.takeLast(280)
+
+        fun isSelfGreeting(name: String, text: String): Boolean {
+            if (!text.contains("${name}好")) return false
+            return listOf("叫$name", "是$name", "叫我$name").none { text.contains(it) }
+        }
+
         /// The transcript as the AI sees it, newest 400 lines, with speaker labels; null when no voices are shown.
         fun content(lines: List<TranscriptLine>): String? {
             val numbers = SpeakerLabels.voiceNumbers(lines)
@@ -146,7 +162,7 @@ class SpeakerNamer(private val ai: AIClient, private val store: SessionStore) {
                 "Meeting transcript. Speakers: You = the user; Speaker N = one person on the other side, told apart by voice; " +
                     "Them = someone on the other side, not identified.\n",
             )
-            for ((i, l) in lines.takeLast(400).withIndex()) {
+            for ((i, l) in sample(lines).withIndex()) {
                 val n = if (l.speaker == "them") l.voice?.let { numbers[it] } else null
                 val who = if (l.speaker == "me") "You" else if (n != null) "Speaker $n" else "Them"
                 sb.append("[L${i + 1} ${Languages.clock(l.t)} $who] ${l.shown}\n")
@@ -161,7 +177,7 @@ class SpeakerNamer(private val ai: AIClient, private val store: SessionStore) {
             val a = reply.indexOf('{'); val z = reply.lastIndexOf('}')
             val list = (if (a in 0 until z) Json.parseObject(reply.substring(a, z + 1)) else null)?.get("speakers").arr() ?: return found to refuted
             val voiceOf = SpeakerLabels.voiceNumbers(all).entries.associate { (v, n) -> n to v }
-            val lines = all.takeLast(400)
+            val lines = sample(all)
             fun count(v: Int) = all.count { it.voice == v }
             for (item in list) {
                 val o = item.obj() ?: continue
@@ -172,7 +188,9 @@ class SpeakerNamer(private val ai: AIClient, private val store: SessionStore) {
                 val e = o["evidence"]?.toString() ?: ""
                 val i = (e.dropWhile { !it.isDigit() }.takeWhile { it.isDigit() }.toIntOrNull() ?: 0) - 1
                 val near = if (i in lines.indices) lines.subList(maxOf(0, i - EVIDENCE_REACH), minOf(lines.size, i + EVIDENCE_REACH + 1)) else emptyList()
-                if (near.none { it.speaker == "them" && it.voice == v }) { refuted[v] = name; continue }
+                if (i !in lines.indices || (lines[i].voice == v && isSelfGreeting(name, lines[i].shown)) || near.none { it.speaker == "them" && it.voice == v }) {
+                    refuted[v] = name; continue
+                }
                 val other = found.entries.firstOrNull { it.value.name == name }?.key
                 if (other != null) {
                     if (count(other) >= count(v)) continue

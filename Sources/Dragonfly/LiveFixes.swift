@@ -103,6 +103,21 @@ final class LiveFixes: ObservableObject {
         set(known(in: l.src, l.fixes ?? []), line: lineID, in: id)
     }
 
+    func reconcile(lineID: String, in id: String) {
+        guard let l = store.session(id)?.lines.first(where: { $0.id == lineID }) else { return }
+        let kept = (l.fixes ?? []).compactMap { f -> LineFix? in
+            if f.off == true { return l.src.contains(f.from) ? f : nil }
+            if Correction.word(f.from, in: l.src) != nil || l.src.contains(f.from) { return f }
+            let c = Correction.core(f.from, f.to)
+            if c.from.count >= 2, !c.to.isEmpty, c.from != f.from,
+               Correction.word(c.from, in: l.src) != nil || l.src.contains(c.from) {
+                return LineFix(from: c.from, to: c.to, ask: f.ask, off: f.off, user: f.user)
+            }
+            return nil
+        }
+        set(settings.fixMisheard ? known(in: l.src, kept) : kept, line: lineID, in: id)
+    }
+
     private func known(in src: String, _ fixes: [LineFix]) -> [LineFix] {
         var out = fixes
         for t in vocabulary.terms {

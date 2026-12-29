@@ -14,6 +14,9 @@ public sealed class NotesEngine
     public enum State { Idle, Updating, NoKey, InvalidKey, RateLimited, Unreachable, Failed }
 
     public const double Interval = 45;
+    public const int LiveBatch = 60;
+    public static double RetryAfter(int failures) => Interval * (1 << Math.Min(Math.Max(failures - 1, 0), 3));
+    public static int LiveEnd(int covered, int count) => Math.Min(count, Math.Min(covered, count) + LiveBatch);
     readonly AIClient ai;
     readonly SessionStore store;
     readonly object gate = new();
@@ -21,6 +24,7 @@ public sealed class NotesEngine
     bool inFlight;
     string? pendingFinal;
     DateTime lastAttempt = DateTime.MinValue;
+    int failures;
     /// The language the shown notes were last written in.
     string? writtenIn;
     Timer? timer;
@@ -30,11 +34,11 @@ public sealed class NotesEngine
     /// dragonflyctl notesproblem failed|ratelimited|idle: shows what a failed round looks like.
     public void SimulateStatus(string state) { Status = Enum.TryParse<State>(state, true, out var s) ? s : State.Idle; Changed?.Invoke(); }
     /// While a meeting runs and has notes: when the next live update is due.
-    public DateTime? NextUpdate { get { lock (gate) return sessionId is null || Notes.IsEmpty || inFlight ? null : lastAttempt.AddSeconds(Interval); } }
+    public DateTime? NextUpdate { get { lock (gate) return sessionId is null || Notes.IsEmpty || inFlight ? null : lastAttempt.AddSeconds(failures > 0 ? RetryAfter(failures) : Interval); } }
     /// The session the notes belong to (stays set after the meeting ends).
     public string? ShownId { get; private set; }
     /// The language notes are written in (English name), from NotesLanguage.
-    public Func<string> Language { get; set; } = () => "Simplified Chinese";
+    public Func<string> Language { get; set; } = () => "English";
     public event Action? Changed;
 
     public NotesEngine(AIClient ai, SessionStore store) { this.ai = ai; this.store = store; }
@@ -51,6 +55,7 @@ public sealed class NotesEngine
             Notes = store.Get(id)?.Notes ?? new MeetingNotes();
             Status = ai.HasKey ? State.Idle : State.NoKey;
             lastAttempt = DateTime.UtcNow;
+            failures = 0;
         }
         timer?.Dispose();
         timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
@@ -116,7 +121,7 @@ public sealed class NotesEngine
             if (s is null || s.Lines.Count <= Notes.Covered) return;
             var since = (DateTime.UtcNow - lastAttempt).TotalSeconds;
             // First notes as soon as there is something to say, then every 45 s.
-            bool due = Notes.IsEmpty ? s.Lines.Count >= 3 || since > 20 : since >= Interval;
+            bool due = failures > 0 ? since >= RetryAfter(failures) : Notes.IsEmpty ? s.Lines.Count >= 3 || since > 20 : since >= Interval;
             if (!due) return;
         }
         _ = Update(id, final: false);
@@ -143,12 +148,12 @@ public sealed class NotesEngine
         Changed?.Invoke();
         try
         {
-            var lines = session.Lines.ToList();
             var lang = Language();
             // The language changed mid-meeting: write the notes again from the start in the new one.
             // (The script check can't tell Chinese from Japanese, so extending them would keep the old.)
             bool fresh = !final && writtenIn is not null && writtenIn != lang;
             if (fresh) { baseNotes = new MeetingNotes(); Log.Debug($"notes: language now {lang}, rewriting"); }
+            var lines = final || fresh ? session.Lines.ToList() : session.Lines.Take(LiveEnd(baseNotes.Covered, session.Lines.Count)).ToList();
             int from = final ? 0 : Math.Min(baseNotes.Covered, lines.Count);
             var names = SpeakerLabels.Voices ? SpeakerLabels.Names(session) : null;
             var startedAt = lines.FirstOrDefault()?.T ?? 0;
@@ -168,7 +173,8 @@ public sealed class NotesEngine
             }
             if (next is null)
             {
-                Log.Debug("notes: no usable reply, kept the previous notes");
+                if (!final) lock (gate) failures++;
+                Log.Debug($"notes: no usable reply, kept the previous notes, next try in {RetryAfter(failures)} s");
                 Status = State.Failed;
                 return;
             }
@@ -180,7 +186,7 @@ public sealed class NotesEngine
             next.Covered = lines.Count;
             next.UpdatedAt = DateTimeOffset.Now;
             next.Final = final;
-            lock (gate) { if (id == ShownId) Notes = next; writtenIn = lang; }
+            lock (gate) { if (id == ShownId) Notes = next; writtenIn = lang; if (!final) failures = 0; }
             store.SetNotes(id, next);
             Status = State.Idle;
             Log.Debug($"notes: {(final ? "final" : "live")} update {lines.Count - from} new lines -> {next.Topics.Count} topics, {next.Terms.Count} terms");
@@ -195,6 +201,7 @@ public sealed class NotesEngine
                 AIException.Kind.Network or AIException.Kind.Timeout => State.Unreachable,
                 _ => State.Failed,
             };
+            if (!final && Status == State.Failed) lock (gate) failures++;
             Log.Debug($"notes: update failed {e.Message}");
         }
         finally
@@ -224,16 +231,47 @@ public sealed class NotesEngine
         foreach (var t in old.Topics)
             for (int i = 0; i < t.Points.Count; i++)
                 if (t.PointTime(i) is { } x) known.TryAdd(t.Points[i], x);
-        foreach (var t in next.Topics)
+        for (int ti = 0; ti < next.Topics.Count; ti++)
         {
-            var times = t.Points.Select((p, i) => Min(t.PointTime(i), known.TryGetValue(p, out var k) ? k : null)).ToList();
+            var t = next.Topics[ti];
+            var floor = ti > 0 ? next.Topics[ti - 1].Start : 0;
+            if (t.Start < floor) t.Start = floor;
+            var times = t.Points.Select((p, i) =>
+            {
+                double? a = t.PointTime(i) is { } v1 && v1 >= floor ? v1 : null;
+                double? b = known.TryGetValue(p, out var k) && k >= floor ? k : null;
+                return Min(a, b);
+            }).ToList();
             t.PointTimes = times.Any(x => x is not null) ? times : null;
             // A topic starts no later than its first point (the reply dates it from the lines it cites now).
-            if (times.Where(x => x is not null).Min() is { } first && first < t.Start) t.Start = first;
+            if (times.Where(x => x is not null).Min() is { } first && first < t.Start) t.Start = Math.Max(floor, first);
         }
-        var items = new Dictionary<string, double>();
-        foreach (var i in old.Conclusions.Concat(old.Todos)) if (i.T is { } t) items.TryAdd(i.Text, t);
-        foreach (var i in next.Conclusions.Concat(next.Todos)) i.T = Min(i.T, items.TryGetValue(i.Text, out var t) ? t : null);
+        var items = new Dictionary<string, (double? T, int Support)>();
+        foreach (var i in old.Conclusions.Concat(old.Todos))
+            if (i.T is not null || i.Support > 0) items.TryAdd(i.Text, (i.T, i.Support));
+        foreach (var i in next.Conclusions.Concat(next.Todos))
+        {
+            if (items.TryGetValue(i.Text, out var prev))
+            {
+                i.T = Min(i.T, prev.T);
+                if (i.Support == 0) i.Support = prev.Support;
+            }
+        }
+        var branches = new Dictionary<string, (double? T, int Support)>();
+        foreach (var b in old.Topics.Where(t => t.Fishbone is not null).SelectMany(t => t.Fishbone!.Branches))
+            if (b.T is not null || b.Support > 0) branches.TryAdd($"{b.Label}\u001F{b.Detail}", (b.T, b.Support));
+        foreach (var t in next.Topics)
+        {
+            if (t.Fishbone is not { } f) continue;
+            foreach (var b in f.Branches)
+            {
+                if (branches.TryGetValue($"{b.Label}\u001F{b.Detail}", out var prev))
+                {
+                    b.T = Min(b.T, prev.T);
+                    if (b.Support == 0) b.Support = prev.Support;
+                }
+            }
+        }
     }
 
     static double? Min(double? a, double? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
@@ -302,6 +340,7 @@ public sealed class NotesEngine
     /// after into the last topic, whose summary then grew into a wall of "………"; past this,
     /// the two shortest neighbouring settled topics are joined instead, so the newest can start.
     public const int LiveMaxTopics = 12;
+    public const int TopicTitleLimit = 48;
     /// A topic summary longer than this is a log the model kept appending to, not one sentence.
     public const int TopicSummaryLimit = 160;
     /// How many of the last topics a live update may rewrite; earlier ones stay as they are.
@@ -319,7 +358,19 @@ public sealed class NotesEngine
         var own = returned.Where(t => !fixedTitles.Contains(t.Title)).ToList();
         var tail = kept.Count == 0 ? own : own.TakeLast(old.Count - kept.Count + 1).ToList();
         if (tail.Count == 0) return old.ToList();
-        foreach (var t in tail) t.Summary = Shortened(t.Summary);
+        double floor = kept.Count > 0 ? kept[^1].Start : 0;
+        foreach (var t in tail)
+        {
+            t.Title = ShortenedTitle(t.Title);
+            t.Summary = Shortened(t.Summary);
+            if (t.Start < floor) t.Start = floor;
+            if (t.PointTimes is { } times)
+            {
+                var valid = times.Select(x => x is { } v && v >= floor ? (double?)v : null).ToList();
+                t.PointTimes = valid.Any(x => x is not null) ? valid : null;
+            }
+            floor = t.Start;
+        }
         tail = Capped(tail, LiveMaxTopics - Math.Min(kept.Count, 1));
         while (kept.Count + tail.Count > LiveMaxTopics && kept.Count >= 2)
         {
@@ -327,7 +378,7 @@ public sealed class NotesEngine
             var ends = kept.Skip(1).Select(t => t.Start).Append(tail[0].Start).ToList();
             int i = 0;
             for (int j = 1; j < kept.Count - 1; j++)
-                if (ends[j + 1] - kept[j].Start < ends[i + 1] - kept[i].Start) i = j;
+                if (Math.Max(0, ends[j + 1] - kept[j].Start) < Math.Max(0, ends[i + 1] - kept[i].Start)) i = j;
             kept[i] = Joined(kept[i], kept[i + 1]);
             kept.RemoveAt(i + 1);
         }
@@ -341,13 +392,57 @@ public sealed class NotesEngine
         int fromA = Math.Min(a.Points.Count, Math.Max(2, 4 - b.Points.Count));
         int fromB = Math.Min(b.Points.Count, 4 - fromA);
         var times = Enumerable.Range(0, fromA).Select(a.PointTime).Concat(Enumerable.Range(0, fromB).Select(b.PointTime)).ToList();
-        var gap = a.Summary.Length == 0 || "。！？；".Contains(a.Summary[^1]) ? "" : " ";
         return new NoteTopic
         {
-            Start = a.Start, Title = $"{a.Title} / {b.Title}", Summary = a.Summary + gap + b.Summary,
+            Start = a.Start, Title = ShortenedTitle($"{a.Title} / {b.Title}"), Summary = JoinedSummary(a.Summary, b.Summary),
             Points = a.Points.Take(fromA).Concat(b.Points.Take(fromB)).ToList(), Fishbone = a.Fishbone ?? b.Fishbone,
             PointTimes = times.Any(x => x is not null) ? times : null,
         };
+    }
+
+    public static string ShortenedTitle(string title)
+    {
+        const int limit = TopicTitleLimit;
+        var parts = title.Split(" / ")
+            .Select(p => p.Trim().Trim('…'))
+            .Where(p => p.Length > 0)
+            .ToList();
+        if (parts.Count == 0) return title;
+        if (parts.Count == 1)
+        {
+            var one = parts[0];
+            return one.Length <= limit ? one : one[..limit].Trim() + "…";
+        }
+        var kept = new List<string>();
+        int length = 0;
+        foreach (var p in parts)
+        {
+            int next = kept.Count == 0 ? p.Length : length + 3 + p.Length;
+            if (kept.Count > 0 && next > limit) break;
+            kept.Add(p);
+            length = next;
+        }
+        var joined = string.Join(" / ", kept);
+        if (kept.Count < parts.Count)
+        {
+            var b = joined.Length > limit ? joined[..limit].Trim() : joined;
+            return b + "…";
+        }
+        return joined;
+    }
+
+    public static string JoinedSummary(string a, string b)
+    {
+        const int limit = TopicSummaryLimit;
+        if (a.Length == 0) return Shortened(b);
+        if (b.Length == 0) return Shortened(a);
+        var gap = "。！？；".Contains(a[^1]) ? "" : " ";
+        var combined = a + gap + b;
+        if (combined.Length <= limit) return combined;
+        var head = combined[..limit];
+        var end = head.LastIndexOfAny("。！？；.!?;".ToCharArray());
+        if (end >= 10) return head[..(end + 1)];
+        return Shortened(combined);
     }
 
     /// A runaway topic summary cut back to its first sentence (or to the limit, with "…").
@@ -407,7 +502,7 @@ public sealed class NotesEngine
             p += $"Current notes (JSON{(frozen > 0 ? ", latest topics only" : "")}):\n{current}\n\n";
         }
         if (context < from) p += "Already covered (context only):\n" + string.Join("\n", Enumerable.Range(context, from - context).Select(Line)) + "\n\n";
-        p += $"{(final ? "Transcript" : "New lines")} (id, mm:ss, speaker Them=the other side / You=me / a name or Speaker N=one person on the other side, told apart by voice and possibly wrong / Unidentified=someone on the other side not identified, text). Speech recognition makes mistakes, often in names: correct them from context, and write a public figure's name as the news spells it.\n";
+        p += $"{(final ? "Transcript" : "New lines")} (exact line id as shown in brackets{(from > 0 ? $", starting at L{from + 1}" : "")}, mm:ss, speaker Them=the other side / You=me / a name or Speaker N=one person on the other side, told apart by voice and possibly wrong when several people share a mic / Unidentified=someone on the other side not identified, text). Speech recognition makes mistakes, often in names: correct them from context, and write a public figure's name as the news spells it. Distinguish greetings (\"Hello everyone, hi X, I'm Y\" means the speaker is Y, not X), and if a new person introduces themselves under an existing Speaker N, attribute their remarks to their own name.\n";
         p += string.Join("\n", Enumerable.Range(from, lines.Count - from).Select(Line));
         // The model splits too eagerly when only told how long a topic should be: say plainly
         // whether this update may start one.
@@ -445,9 +540,9 @@ public sealed class NotesEngine
            + $"- Topics in time order, {(frozen > 0 ? "returning only the topics in the current notes and at most one new one after them" : $"at most {MaxTopics} in total")}. A topic is a stretch of the meeting, usually 3-10 minutes, not a single remark: start a new one only when the subject clearly changes and the current topic started at least 2 minutes before the newest line{(final ? "" : "; add at most one new topic per update")}. Otherwise add to the current one, and merge small neighbouring topics. Keep earlier topics as they are unless new lines correct them. The last topic is the one being discussed now.\n"
            + "- A topic's summary is one sentence on the whole topic, at most 25 words: as the topic grows, rewrite it; never append to it or narrate what came next (\"update\", \"also\", \"then\", \"later\").\n"
            + "- At most 4 points per topic, each one short phrase. Merge rather than repeat.\n"
-           + "- At most 5 conclusions and only real to-dos (often none).\n"
-           + "- Add a fishbone only to a topic that discusses causes, reasons or factors (3-5 branches); otherwise null.\n"
-           + "- Every topic, point, branch, conclusion and to-do needs evidence: the ids of the lines that say it. Never state anything the transcript does not say.\n"
+           + "- At most 5 conclusions across the whole meeting (keep important earlier takeaways rather than replacing them with minor remarks from the last lines) and only real to-dos (often none).\n"
+           + "- Add a fishbone (with a clear non-empty question and 3-5 branches) only to a topic that genuinely analyses multiple causes, reasons or factors of a problem; leave it null on introductions, narratives and most topics.\n"
+           + "- Every topic, point, branch, conclusion and to-do needs evidence: the exact bracketed ids (e.g. L12) of the lines that say it. Never state anything the transcript does not say. Never write raw labels like \"Unidentified\" in the notes.\n"
            + "- terms: at most 10 in total, replacing less useful ones rather than adding: first names the transcript misspells (heard), then the people, places and jargon a reader would not know. Leave out what everyone knows (a famous company, index or politician) unless it was misheard. name is the correct spelling in the transcript's language (no translation in brackets); heard lists only the wrong forms the transcript used, and only of that same thing: a name said again and again in one spelling that context doesn't tie to a known one (\"our twoty\", \"our platform\") is a thing of its own, its own term with that spelling, not a mishearing of a similar name; note is a few words.\n"
            + $"- Write the meeting title and every summary, title, point, branch, conclusion and to-do in {language}, even when the transcript is in another language. Only term names keep the transcript's spelling.\n"
            + "- Write about what was said, never about the transcript or recognition quality.\n"
@@ -510,7 +605,7 @@ public sealed class NotesEngine
         var list = topics.ToList();
         while (list.Count > Math.Max(1, count))
         {
-            double Span(int i) => (i + 2 < list.Count ? list[i + 2].Start : end) - list[i].Start;
+            double Span(int i) => Math.Max(0, (i + 2 < list.Count ? list[i + 2].Start : end) - list[i].Start);
             int same = Enumerable.Range(0, list.Count - 1).FirstOrDefault(i => Subject(list[i].Title) == Subject(list[i + 1].Title), -1);
             int at = same;
             if (at < 0)
@@ -590,11 +685,20 @@ public sealed class NotesEngine
             Fishbone? fish = null;
             if (t["fishbone"] is JsonObject f)
             {
-                var branches = Objects(f["branches"]).Select(br => new FishboneBranch
+                var branches = Objects(f["branches"]).Select(br =>
                 {
-                    Label = Str(br["label"]), Detail = Str(br["detail"]), T = Time(br["evidence"]) ?? Num(br["t"]), Support = Support(br["evidence"]),
-                }).Where(br => br.Label.Length > 0).ToList();
-                if (branches.Count >= 2) fish = new Fishbone { Question = Str(f["question"]), Branches = branches };
+                    var ev = Support(br["evidence"]);
+                    var prev = br["support"] is JsonValue sv && sv.TryGetValue<int>(out var si) ? si : (int)(Num(br["support"]) ?? 0);
+                    var bt = Time(br["evidence"]) ?? Num(br["t"]);
+                    return new FishboneBranch
+                    {
+                        Label = Str(br["label"]), Detail = Str(br["detail"]), T = bt,
+                        Support = ev > 0 ? ev : (bt is not null ? Math.Max(0, prev) : 0),
+                    };
+                }).Where(br => br.Label.Length > 0).Take(5).ToList();
+                var question = Str(f["question"]);
+                if (branches.Count >= 2 && (question.Length > 0 || branches.Any(br => br.Support > 0)))
+                    fish = new Fishbone { Question = question, Branches = branches };
             }
             var points = new List<string>();
             var pointTimes = new List<double?>();

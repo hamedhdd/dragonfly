@@ -1074,6 +1074,10 @@ struct MainWindowView: View {
                 Button("Show Original File") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
             }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.folder(s.id)]) }
+            if !s.lines.isEmpty, !live, !working(s), model.ai.hasKey {
+                Button(s.notes?.isEmpty ?? true ? L("Generate Notes") : L("Rewrite Notes")) { model.notes.generate(for: s.id) }
+                    .disabled(model.notes.generatingID == s.id)
+            }
             if s.hasAudio, !live, !working(s) {
                 Menu("Transcribe Again") {
                     ForEach(sourceLanguages, id: \.locale) { lang in
@@ -1083,6 +1087,12 @@ struct MainWindowView: View {
             }
             if s.renamed ?? !Session.isDefaultTitle(s.title), s.notes?.title != nil {
                 Button(L("Restore automatic title")) { store.rename(s.id, to: "") }
+            }
+            if settings.diagnostics || settings.debug {
+                Button(L("Copy Record ID")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(s.id, forType: .string)
+                }
             }
             Button("Delete", role: .destructive) { model.deleteSession(s.id) }.disabled(live)
         }
@@ -1390,9 +1400,11 @@ struct MainWindowView: View {
                     .padding(.bottom, 8)
                     let speakers = settings.speakerVoices ? SpeakerLabels.numbers(s) : [:]
                     let starts = SpeakerLabels.runStarts(s.lines, speakers)
+                    let liveSession = s.id == store.liveID || working(s)
                     ForEach(s.lines) { l in
                         quoteRow(l, speaker: speakers[l.id], picked: quoteJump.map { t in l.id == pickedLine(s, t)?.id } ?? false,
-                                 label: settings.speakerEveryLine || starts.contains(l.id), voices: !speakers.isEmpty).id(l.id)
+                                 label: settings.speakerEveryLine || starts.contains(l.id), voices: !speakers.isEmpty,
+                                 translating: liveSession).id(l.id)
                     }
                 }
                 .environment(\.speakerNames, SpeakerLabels.names(s))
@@ -1417,19 +1429,26 @@ struct MainWindowView: View {
     }
 
     /// Whitespace between lines, no rules; the picked line gets a soft fill.
-    private func quoteRow(_ l: TranscriptLine, speaker: Int?, picked: Bool, label: Bool = true, voices: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func quoteRow(_ l: TranscriptLine, speaker: Int?, picked: Bool, label: Bool = true, voices: Bool = false,
+                          translating: Bool = false) -> some View {
+        let distinctDst = l.dst.flatMap { $0 != l.shown && $0 != l.src ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 2) {
             // Only once voices are told apart (or for your own lines): one speaker needs no label;
             // and only where the speaker changes.
             if !label {
             } else if let speaker { SpeakerTag(number: speaker).padding(.bottom, 2) }
             else if voices, l.speaker != "me" { UnknownSpeakerTag().padding(.bottom, 2) }
             else if l.speaker == "me" { MeTag().padding(.bottom, 2) }
-            Text(l.shown).font(.system(size: 12)).foregroundStyle(Palette.secondary).lineSpacing(1)
-                .textSelection(.enabled)
-            Text(l.dst ?? L("Translating…")).font(.system(size: 14)).lineSpacing(2)
-                .foregroundStyle(l.dst == nil ? Palette.secondary : Palette.ink)
-                .textSelection(.enabled)
+            if distinctDst != nil || (l.dst == nil && translating) {
+                Text(l.shown).font(.system(size: 12)).foregroundStyle(Palette.secondary).lineSpacing(1)
+                    .textSelection(.enabled)
+                Text(distinctDst ?? L("Translating…")).font(.system(size: 14)).lineSpacing(2)
+                    .foregroundStyle(distinctDst == nil ? Palette.secondary : Palette.ink)
+                    .textSelection(.enabled)
+            } else {
+                Text(l.shown).font(.system(size: 14)).foregroundStyle(Palette.ink).lineSpacing(2)
+                    .textSelection(.enabled)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8).padding(.horizontal, 8)
@@ -1617,23 +1636,40 @@ struct MainWindowView: View {
                 }
                 if editingLine == l.id, let s = shownSession {
                     LineEditor(line: l, session: s.id, fixes: model.fixes, start: editingStart) { editingLine = nil }
-                } else if view != "dst" {
-                    Text(TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([l]), terms, current: found))
-                        .font(.system(size: view == "src" ? 15 : 13))
-                        .foregroundStyle(view == "src" ? Palette.ink : Palette.tertiary)
-                        .lineSpacing(2)
-                        .textSelection(.enabled)
-                }
-                if view != "src" {
-                    Text(l.dst.map { TranscriptSearch.highlighted(AttributedString($0), terms, current: found) } ?? AttributedString(L("Translating…")))
-                        .font(.system(size: 15)).lineSpacing(3)
-                        .foregroundStyle(l.dst == nil ? Palette.tertiary : Palette.ink)
-                        .textSelection(.enabled)
+                } else {
+                    let translating = shownSession.map { $0.id == store.liveID || working($0) } ?? false
+                    let distinctDst = l.dst.flatMap { $0 != l.shown && $0 != l.src ? $0 : nil }
+                    let showBoth = view == "both" && (distinctDst != nil || (l.dst == nil && translating))
+                    if view == "src" || (view == "both" && !showBoth) {
+                        Text(TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([l]), terms, current: found))
+                            .font(.system(size: 15))
+                            .foregroundStyle(Palette.ink)
+                            .lineSpacing(3)
+                            .textSelection(.enabled)
+                    } else if showBoth {
+                        Text(TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([l]), terms, current: found))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Palette.tertiary)
+                            .lineSpacing(2)
+                            .textSelection(.enabled)
+                        Text(distinctDst.map { TranscriptSearch.highlighted(AttributedString($0), terms, current: found) } ?? AttributedString(L("Translating…")))
+                            .font(.system(size: 15)).lineSpacing(3)
+                            .foregroundStyle(distinctDst == nil ? Palette.tertiary : Palette.ink)
+                            .textSelection(.enabled)
+                    } else {
+                        let dstText = distinctDst ?? (l.dst == l.src ? l.shown : l.dst)
+                        Text(dstText.map { TranscriptSearch.highlighted(AttributedString($0), terms, current: found) }
+                             ?? (translating ? AttributedString(L("Translating…"))
+                                             : TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([l]), terms, current: found)))
+                            .font(.system(size: 15)).lineSpacing(3)
+                            .foregroundStyle(dstText == nil && translating ? Palette.tertiary : Palette.ink)
+                            .textSelection(.enabled)
+                    }
                 }
                 // Pointing at a line: what its fixed words were heard as, , and ….
                 if hoveredLine == l.id, editingLine != l.id, let s = shownSession {
                     HStack(spacing: 8) {
-                        let fixed = (l.fixes ?? []).filter(\.applied).map { (l.id, $0) }
+                        let fixed = (l.fixes ?? []).filter { $0.applied && !Correction.apply([$0], to: l.src).marks.isEmpty }.map { (l.id, $0) }
                         if !fixed.isEmpty { FixedWords(fixes: fixed) { id, f in model.fixes.revert(f, lineID: id, in: s.id) } }
                         Button(L("Edit line…")) { editingStart = l.shown; editingLine = l.id }
                             .buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.link)
@@ -1696,6 +1732,13 @@ struct SessionNotesView: View {
             VStack(alignment: .leading, spacing: 40) {
                 header.id(PinnedHeader.top).pinnedHeader($pinned)
                 if let notes, !notes.isEmpty {
+                    if !live, generating {
+                        StatusLine(tone: .waiting, text: L("Writing full notes…"))
+                    } else if !live, !notes.final {
+                        StatusLine(tone: .info, text: L("Draft notes · full notes not yet written"),
+                                   action: ai.hasKey ? (L("Write Full Notes"), { engine.generate(for: session.id) })
+                                                     : (L("Add Key"), { model.openSettings(.ai) }))
+                    }
                     NotesContentView(notes: SpeakerLabels.named(notes, SpeakerLabels.names(session)), fresh: live ? engine.fresh : [], live: live, document: true,
                                      endedAt: session.lines.last?.t, onJump: onJump, editing: model.editHooks(session))
                 } else if generating || (live && ai.hasKey && !session.lines.isEmpty && engine.state == .updating) {

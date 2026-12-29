@@ -20,13 +20,14 @@ extension TranscriptExport {
         guard let n, !n.isEmpty else { return "" }
         var out = "<h2>\(esc(L("Notes")))</h2>\n<p>\(esc(n.summary))</p>\n"
         for t in n.topics {
-            out += "<h3>\(clock(t.start)) \(esc(t.title))</h3>\n"
+            out += "<h3>\(clock(t.start)) \(esc(NotesEngine.shortenedTitle(t.title)))</h3>\n"
             if !t.summary.isEmpty { out += "<p>\(esc(t.summary))</p>\n" }
             out += list(t.points.map(esc))
             if let f = t.fishbone {
-                out += "<p><b>\(esc(f.question))</b></p>\n"
+                let q = f.question.isEmpty ? L("Why") : f.question
+                out += "<p><b>\(esc(q))</b></p>\n"
                 if let p = picture(f) {
-                    out += "<p><img src=\"data:image/png;base64,\(p.png.base64EncodedString())\" width=\"\(p.width)\" alt=\"\(esc(f.question))\"></p>\n"
+                    out += "<p><img src=\"data:image/png;base64,\(p.png.base64EncodedString())\" width=\"\(p.width)\" alt=\"\(esc(q))\"></p>\n"
                 }
                 out += list(f.branches.map { "<b>\(esc($0.label))</b>：\(esc($0.detail))" })
             }
@@ -41,7 +42,8 @@ extension TranscriptExport {
     /// The whole record as HTML, in the order and wording of `markdown(_:)`.
     static func html(_ s: Session, picture: (Fishbone) -> Picture? = { _ in nil }) -> String {
         var out = "<h1>\(esc(s.displayTitle))</h1>\n<p>\(esc(header(s)))</p>\n"
-        let notes = notesHTML(s.notes, picture: picture)
+        let named = s.notes.map { SpeakerLabels.named($0, SpeakerLabels.names(s)) }
+        let notes = notesHTML(named, picture: picture)
         if !notes.isEmpty { out += notes + "<h2>\(esc(L("Transcript")))</h2>\n" }
         let numbers = speakerNumbers(s), names = SpeakerLabels.names(s)
         for l in s.lines {
@@ -120,7 +122,8 @@ enum RichCopy {
     static func text(_ f: Fishbone) {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString("**\(f.question)**\n\n" + f.branches.map { "- \($0.label)：\($0.detail)\n" }.joined(), forType: .string)
+        let q = f.question.isEmpty ? L("Why") : f.question
+        pb.setString("**\(q)**\n\n" + f.branches.map { "- \($0.label)：\($0.detail)\n" }.joined(), forType: .string)
     }
 
     static let pictureWidth = 520

@@ -79,6 +79,20 @@ class LiveFixes(val store: SessionStore, val vocabulary: Vocabulary, private val
         set(known(l.src, l.fixes ?: emptyList()), lineId, id)
     }
 
+    @Synchronized fun reconcile(lineId: String, id: String) {
+        val l = store.line(id, lineId) ?: return
+        val kept = (l.fixes ?: emptyList()).mapNotNull { f ->
+            if (f.off == true) return@mapNotNull if (l.src.contains(f.from)) f else null
+            if (Correction.word(f.from, l.src) != null || l.src.contains(f.from)) return@mapNotNull f
+            val c = Correction.core(f.from, f.to)
+            if (c.first.length >= 2 && c.second.isNotEmpty() && c.first != f.from &&
+                (Correction.word(c.first, l.src) != null || l.src.contains(c.first))) {
+                LineFix(c.first, c.second, ask = f.ask, off = f.off, user = f.user)
+            } else null
+        }
+        set(if (settings.fixMisheard) known(l.src, kept) else kept, lineId, id)
+    }
+
     private fun known(src: String, fixes: List<LineFix>): List<LineFix> {
         val out = fixes.toMutableList()
         for (t in vocabulary.terms) {

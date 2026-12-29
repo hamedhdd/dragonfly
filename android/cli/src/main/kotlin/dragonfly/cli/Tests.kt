@@ -73,6 +73,11 @@ object Tests {
             "livePromptSendsOnlyTheLatestTopics" to ::livePromptSendsOnlyTheLatestTopics,
             "longMeetingsAreNotedInPartsByTime" to ::longMeetingsAreNotedInPartsByTime,
             "topicStartsWhenItsLinesWereSaid" to ::topicStartsWhenItsLinesWereSaid,
+            "monotonicTopicFloorAndBoundedJoined" to ::monotonicTopicFloorAndBoundedJoined,
+            "carryTimesPreservesSupportAndFishboneBranches" to ::carryTimesPreservesSupportAndFishboneBranches,
+            "fishboneCapAndDegenerateFiltering" to ::fishboneCapAndDegenerateFiltering,
+            "exportNamesSpeakersShortensTitlesAndFallsBackEmptyFishbone" to ::exportNamesSpeakersShortensTitlesAndFallsBackEmptyFishbone,
+            "speakerNamerSamplesHeadAndTailAndRejectsSelfGreeting" to ::speakerNamerSamplesHeadAndTailAndRejectsSelfGreeting,
             "loadsTheMacsTranslations" to ::loadsTheMacsTranslations,
             "pluralsFromTheMacsStringsdict" to ::pluralsFromTheMacsStringsdict,
             "keyFileIsPrivate" to ::keyFileIsPrivate,
@@ -595,6 +600,10 @@ object Tests {
         equal(null, n.todos[0].owner, "empty owner is none")
         equal("Strip", n.terms[0].heard.joinToString(","), "the correct spelling isn't a mishearing")
         equal(null, NotesEngine.parse("not json", emptyList(), 0.0), "garbage")
+        equal(listOf(45.0, 90.0, 180.0, 360.0, 360.0), (1..5).map { NotesEngine.retryAfter(it) }, "failed live updates wait longer each time")
+        equal(60, NotesEngine.liveEnd(0, 720), "a live update sends at most one batch of new lines")
+        equal(720, NotesEngine.liveEnd(700, 720), "the last batch ends at the newest line")
+        equal(720, NotesEngine.liveEnd(900, 720), "covered past the end stays at the end")
         equal(null, NotesEngine.parse("{}", emptyList(), 0.0), "empty notes")
     }
 
@@ -733,6 +742,159 @@ object Tests {
         """
         val n = NotesEngine.parse(raw, times, 0.0)!!
         equal(listOf(51 * 60.0, 300.0), n.topics.map { it.start }, "the earliest line, else the model's start")
+    }
+
+    fun monotonicTopicFloorAndBoundedJoined() {
+        val old = listOf(topic(0.0, "t0"), topic(100.0, "t1"), topic(200.0, "t2"))
+        val reply = listOf(
+            NoteTopic(start = 50.0, title = "t3", summary = "s", points = mutableListOf("p1", "p2"), pointTimes = mutableListOf(20.0, 260.0)),
+            NoteTopic(start = 80.0, title = "t4", summary = "s", points = mutableListOf("p3"), pointTimes = mutableListOf(90.0)),
+        )
+        val merged = NotesEngine.merge(old, 2, reply)
+        equal(listOf(0.0, 100.0, 100.0, 100.0), merged.map { it.start }, "tail topic starts never go earlier than previous floor")
+        equal(listOf(null, 260.0), merged[2].pointTimes, "pointTimes earlier than floor are dropped")
+        equal(null, merged[3].pointTimes, "all invalid pointTimes become null")
+
+        var acc = topic(0.0, "议题零", listOf("p0")).apply { summary = "这是第一段很长的会议总结句子，用来测试多次合并之后不会无限滚雪球增长。" }
+        for (i in 1..20) {
+            val next = topic(i * 60.0, "关于第${i}个非常长的讨论话题名称", listOf("p$i")).apply {
+                summary = "这是第${i}段很长的会议总结句子，用来测试多次合并之后不会无限滚雪球增长。"
+            }
+            acc = NotesEngine.joined(acc, next)
+        }
+        check(acc.title.length <= NotesEngine.TOPIC_TITLE_LIMIT + 1, "joined title stays bounded: ${acc.title.length}")
+        check(acc.title.endsWith("…"), "truncated title ends with ellipsis")
+        check(acc.summary.length <= NotesEngine.TOPIC_SUMMARY_LIMIT + 1, "joined summary stays bounded: ${acc.summary.length}")
+
+        val outOfOrder = listOf(topic(500.0, "a"), topic(100.0, "b"), topic(600.0, "c"))
+        val thinned = NotesEngine.thinned(outOfOrder, 2, 700.0)
+        equal(2, thinned.size, "thinned handles out-of-order starts without negative span")
+    }
+
+    fun carryTimesPreservesSupportAndFishboneBranches() {
+        val old = MeetingNotes(
+            topics = mutableListOf(
+                NoteTopic(
+                    start = 200.0, title = "t1", points = mutableListOf("p1"), pointTimes = mutableListOf(210.0),
+                    fishbone = Fishbone("Why delayed", mutableListOf(FishboneBranch("Testing", "Insufficient coverage", t = 220.0, support = 2))),
+                ),
+            ),
+            conclusions = mutableListOf(NoteItem("Ship Friday", t = 120.0, support = 3)),
+            todos = mutableListOf(NoteItem("Send note", t = 180.0, support = 2)),
+        )
+        val next = MeetingNotes(
+            topics = mutableListOf(
+                NoteTopic(
+                    start = 200.0, title = "t1", points = mutableListOf("p1"), pointTimes = mutableListOf(250.0),
+                    fishbone = Fishbone("Why delayed", mutableListOf(FishboneBranch("Testing", "Insufficient coverage", t = 260.0, support = 0))),
+                ),
+                NoteTopic(start = 50.0, title = "t2", points = mutableListOf("p2"), pointTimes = mutableListOf(40.0)),
+            ),
+            conclusions = mutableListOf(NoteItem("Ship Friday", t = 300.0, support = 0)),
+            todos = mutableListOf(NoteItem("Send note", t = null, support = 0)),
+        )
+        NotesEngine.carryTimes(old, next)
+        equal(120.0, next.conclusions[0].t, "conclusion keeps earliest time")
+        equal(3, next.conclusions[0].support, "conclusion keeps prior support")
+        equal(180.0, next.todos[0].t, "todo keeps earliest time")
+        equal(2, next.todos[0].support, "todo keeps prior support")
+        val br = next.topics[0].fishbone!!.branches[0]
+        equal(220.0, br.t, "fishbone branch keeps earliest time")
+        equal(2, br.support, "fishbone branch keeps prior support")
+        equal(200.0, next.topics[1].start, "carryTimes enforces monotonic topic floor")
+        equal(null, next.topics[1].pointTimes, "carryTimes drops pointTimes before floor")
+    }
+
+    fun fishboneCapAndDegenerateFiltering() {
+        val six = (1..6).joinToString(",") { "{\"label\":\"Reason $it\",\"detail\":\"Detail $it\",\"evidence\":[\"L1\"]}" }
+        val raw = """
+        {"summary": "Summary", "topics": [
+          {"start": 0, "title": "Normal fishbone", "summary": "s", "points": ["a"],
+           "fishbone": {"question": "Why slow", "branches": [$six]}},
+          {"start": 10, "title": "Degenerate fishbone", "summary": "s", "points": ["b"],
+           "fishbone": {"question": "", "branches": [{"label": "x", "detail": "d"}, {"label": "y", "detail": "d"}]}},
+          {"start": 20, "title": "Supported without question", "summary": "s", "points": ["c"],
+           "fishbone": {"question": "", "branches": [{"label": "x", "detail": "d", "evidence": ["L1"]}, {"label": "y", "detail": "d"}]}}
+        ]}
+        """
+        val n = NotesEngine.parse(raw, listOf(1.0, 2.0), 0.0)!!
+        equal(5, n.topics[0].fishbone!!.branches.size, "fishbone branches capped at 5")
+        equal(null, n.topics[1].fishbone, "empty question with zero support dropped")
+        check(n.topics[2].fishbone != null, "empty question with supported branch kept")
+    }
+
+    fun exportNamesSpeakersShortensTitlesAndFallsBackEmptyFishbone() {
+        loadStrings("en")
+        val them = (1..5).flatMap { i ->
+            listOf(
+                TranscriptLine(id = "a$i", t = i * 10.0, speaker = "them", src = "we should ship it now", dst = "我们现在就该发布", voice = 1),
+                TranscriptLine(id = "b$i", t = i * 10.0 + 5, speaker = "them", src = "not before the freeze", dst = "封版前不行", voice = 2),
+            )
+        }
+        val longTitle = "第一议题名称很长 / 第二议题名称很长 / 第三议题名称很长 / 第四议题名称很长 / 第五议题名称很长"
+        val notes = MeetingNotes(
+            summary = "Speaker 1 and Speaker 2 discussed release.",
+            topics = mutableListOf(
+                NoteTopic(
+                    start = 10.0,
+                    title = longTitle,
+                    summary = "Speaker 2 proposed a delay.",
+                    points = mutableListOf("Speaker 2 felt testing was insufficient"),
+                    fishbone = Fishbone(
+                        "",
+                        mutableListOf(
+                            FishboneBranch("Speaker 2's concern", "Speaker 1 had not finished regression", t = 15.0, support = 1),
+                            FishboneBranch("Tight schedule", "Freeze is imminent", t = 20.0, support = 1),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val s = Session(
+            id = "20260103-040506", title = "Meeting 2026-01-03 04:05", startedAt = Instant.parse("2026-01-03T04:05:06Z"),
+            lines = them.toMutableList(), notes = notes, voiceNames = mapOf("1" to "Alice", "2" to "Bob"),
+        )
+        val named = SpeakerLabels.named(notes, SpeakerLabels.names(s))
+        equal("Bob's concern", named.topics[0].fishbone!!.branches[0].label, "fishbone label renamed")
+        equal("Alice had not finished regression", named.topics[0].fishbone!!.branches[0].detail, "fishbone detail renamed")
+
+        val md = TranscriptExport.markdown(s)
+        check(md.contains("Alice and Bob discussed release."), "markdown notes use speaker names")
+        check(md.contains(NotesEngine.shortenedTitle(longTitle)), "markdown shortens runaway topic title")
+        check(!md.contains(longTitle), "markdown does not emit unshortened runaway title")
+        check(md.contains("**Why**"), "markdown falls back empty fishbone question to Why")
+        check(!md.contains("****"), "markdown never emits empty bold markers")
+
+        val docx = TranscriptExport.docx(s)
+        val doc = java.util.zip.ZipInputStream(docx.inputStream()).use { z -> while (z.nextEntry?.name != "word/document.xml") {}; z.readBytes().toString(Charsets.UTF_8) }
+        check(doc.contains("Alice and Bob discussed release."), "docx notes use speaker names")
+        check(doc.contains(NotesEngine.shortenedTitle(longTitle)), "docx shortens runaway topic title")
+        check(doc.contains(">Why<"), "docx falls back empty fishbone question to Why")
+    }
+
+    fun speakerNamerSamplesHeadAndTailAndRejectsSelfGreeting() {
+        val big = (0 until 500).map { i ->
+            them(i, i % 2, text = if (i == 5) "大家好，我是左屏" else "we should discuss item $i", t = i * 5.0)
+        }
+        val sampled = SpeakerNamer.sample(big)
+        equal(400, sampled.size, "head+tail sample caps at 400")
+        equal("h0-0", sampled.first().id, "starts from beginning")
+        equal("h119-119", sampled[119].id, "keeps first 120 lines")
+        equal("h220-220", sampled[120].id, "jumps to last 280 lines")
+        equal("h499-499", sampled.last().id, "ends at last line")
+
+        check(SpeakerNamer.isSelfGreeting("肖老师", "大家好，肖老师好，我是左屏"), "greeting another person is flagged")
+        check(!SpeakerNamer.isSelfGreeting("左屏", "大家好，肖老师好，我是左屏"), "self-intro is not flagged")
+        check(!SpeakerNamer.isSelfGreeting("张明", "张明好久不见，我叫张明"), "self-intro overrides greeting pattern")
+
+        val lines = mutableListOf<TranscriptLine>()
+        for (i in 0 until 5) { lines += them(2 * i, 0, t = 2.0 * i); lines += them(2 * i + 1, 1, t = 2.0 * i + 1) }
+        lines += them(20, 0, "大家好，肖老师好，我是左屏", t = 20.0)
+        val (foundBad, refutedBad) = SpeakerNamer.read("{\"speakers\": [{\"speaker\": 1, \"name\": \"肖老师\", \"evidence\": \"L11\"}]}", lines)
+        equal(0, foundBad.size, "self-greeting rejected as speaker's own name")
+        equal(mapOf(0 to "肖老师"), refutedBad.toMap(), "refuted self-greeting recorded")
+        val (foundGood, _) = SpeakerNamer.read("{\"speakers\": [{\"speaker\": 1, \"name\": \"左屏\", \"evidence\": \"L11\"}]}", lines)
+        equal("左屏", foundGood[0]?.name, "actual self-introduction accepted")
     }
 
     // MARK: Strings
@@ -1206,6 +1368,19 @@ object Tests {
         equal(1, c.label(near(b, 8), 3.0), "the second again")
         c.merge(1, 0)
         equal(0, c.label(near(b, 9), 3.0), "after a merge, either voice goes to the one kept")
+
+        val g = VoiceClusterer()
+        val base = FloatArray(4).apply { this[0] = 1f }
+        val orth = FloatArray(4).apply { this[1] = 1f }
+        fun atSim(sim: Float): FloatArray {
+            val s = kotlin.math.sqrt(1f - sim * sim)
+            return FloatArray(4) { i -> base[i] * sim + orth[i] * s }
+        }
+        equal(0, g.label(base, 2.5), "seed cluster 0")
+        equal(null, g.label(atSim(0.54f), 2.5), "between startNew (0.52) and join (0.56) neither joins nor starts new")
+        equal(0, g.label(atSim(0.58f), 2.5), "0.58 joins cluster 0 without adapting centroid")
+        equal(0, g.label(atSim(0.58f), 1.0), "short clip joins without adapting centroid")
+        equal(1, g.label(atSim(0.50f), 2.5), "below startNew (0.52) starts cluster 1")
     }
 
     fun numbersWaitForTwoVoices() {

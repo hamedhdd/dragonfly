@@ -79,7 +79,15 @@ object SpeakerLabels {
             return out
         }
         n.summary = swap(n.summary)
-        for (t in n.topics) { t.title = swap(t.title); t.summary = swap(t.summary); t.points = t.points.map(::swap).toMutableList() }
+        for (t in n.topics) {
+            t.title = swap(t.title)
+            t.summary = swap(t.summary)
+            t.points = t.points.map(::swap).toMutableList()
+            t.fishbone?.let { f ->
+                f.question = swap(f.question)
+                for (b in f.branches) { b.label = swap(b.label); b.detail = swap(b.detail) }
+            }
+        }
         for (i in n.conclusions + n.todos) { i.text = swap(i.text); i.owner = i.owner?.let(::swap) }
         return n
     }
@@ -109,11 +117,12 @@ object TranscriptExport {
         if (n == null || n.isEmpty) return ""
         val b = StringBuilder("## ${Strings.L("Notes")}\n\n${n.summary}\n\n")
         for (t in n.topics) {
-            b.append("### ${Languages.clock(t.start)} ${t.title}\n\n")
+            b.append("### ${Languages.clock(t.start)} ${NotesEngine.shortenedTitle(t.title)}\n\n")
             if (t.summary.isNotEmpty()) b.append("${t.summary}\n\n")
             for (p in t.points) b.append("- $p\n")
             t.fishbone?.let { f ->
-                b.append("\n**${f.question}**\n\n")
+                val q = f.question.ifEmpty { Strings.L("Why") }
+                b.append("\n**$q**\n\n")
                 for (br in f.branches) b.append("- ${br.label}: ${br.detail}\n")
             }
             b.append("\n")
@@ -126,13 +135,14 @@ object TranscriptExport {
 
     fun markdown(s: Session): String {
         val b = StringBuilder("# ${SessionStore.displayTitle(s)}\n\n${header(s)}\n\n")
-        val notes = notesMarkdown(s.notes)
+        val named = s.notes?.let { SpeakerLabels.named(it, SpeakerLabels.names(s)) }
+        val notes = notesMarkdown(named)
         if (notes.isNotEmpty()) b.append(notes).append("## ${Strings.L("Transcript")}\n\n")
         val numbers = SpeakerLabels.numbers(s.lines); val names = SpeakerLabels.names(s)
         for (l in s.lines) {
             val who = if (SpeakerLabels.saysWho(s, numbers)) " ${SpeakerLabels.speakerName(l, numbers, names)}" else ""
             b.append("**[${Languages.clock(l.t)}]$who**  \n${l.shown}\n")
-            l.dst?.takeIf { it != l.shown && it.isNotEmpty() }?.let { b.append("> $it\n") }
+            l.dst?.takeIf { it != l.shown && it != l.src && it.isNotEmpty() }?.let { b.append("> $it\n") }
             b.append("\n")
         }
         return b.toString()
@@ -149,7 +159,7 @@ object TranscriptExport {
             val end = maxOf(l.t + 1, minOf(next, l.t + 8))
             val tag = if (l.speaker == "me") "[${Strings.L("Interpreted")}] " else ""
             b.append("${i + 1}\n${ts(l.t)} --> ${ts(end)}\n$tag${l.shown}\n")
-            l.dst?.takeIf { it != l.shown && it.isNotEmpty() }?.let { b.append("$it\n") }
+            l.dst?.takeIf { it != l.shown && it != l.src && it.isNotEmpty() }?.let { b.append("$it\n") }
             b.append("\n")
         }
         return b.toString()
@@ -167,16 +177,17 @@ object TranscriptExport {
         }
         add(SessionStore.displayTitle(s), 20.0, bold = true, after = 6.0)
         add(header(s), 10.0, color = "555555", after = 14.0)
-        val n = s.notes
-        if (n != null && !n.isEmpty) {
+        val rawNotes = s.notes
+        if (rawNotes != null && !rawNotes.isEmpty) {
+            val n = SpeakerLabels.named(rawNotes, SpeakerLabels.names(s))
             add(Strings.L("Notes"), 15.0, bold = true, after = 6.0)
             add(n.summary, 11.0, after = 10.0)
             for (t in n.topics) {
-                add("${Languages.clock(t.start)}  ${t.title}", 12.0, bold = true, after = 3.0)
+                add("${Languages.clock(t.start)}  ${NotesEngine.shortenedTitle(t.title)}", 12.0, bold = true, after = 3.0)
                 if (t.summary.isNotEmpty()) add(t.summary, 11.0, color = "555555", after = 3.0)
                 for (p in t.points) add("• $p", 11.0, after = 2.0)
                 t.fishbone?.let { f ->
-                    add(f.question, 11.0, bold = true, after = 2.0)
+                    add(f.question.ifEmpty { Strings.L("Why") }, 11.0, bold = true, after = 2.0)
                     for (br in f.branches) add("  – ${br.label}: ${br.detail}", 11.0, after = 2.0)
                 }
                 add("", 6.0, after = 4.0)
@@ -189,7 +200,7 @@ object TranscriptExport {
         for (l in s.lines) {
             add("[${Languages.clock(l.t)}]" + if (SpeakerLabels.saysWho(s, numbers)) " ${SpeakerLabels.speakerName(l, numbers, names)}" else "", 9.0, bold = true, color = "555555", after = 2.0)
             add(l.shown, 11.0, after = 2.0)
-            l.dst?.takeIf { it != l.shown && it.isNotEmpty() }?.let { add(it, 11.0, color = "4D4D4D", after = 10.0) }
+            l.dst?.takeIf { it != l.shown && it != l.src && it.isNotEmpty() }?.let { add(it, 11.0, color = "4D4D4D", after = 10.0) }
         }
         val doc = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
             "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>$body" +

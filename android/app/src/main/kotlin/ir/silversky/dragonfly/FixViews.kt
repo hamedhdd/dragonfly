@@ -72,8 +72,8 @@ object FixViews {
     }
 
     /// Under a line: each applied fix, what it was heard as, and Revert.
-    fun fixedWords(ui: Ui, lineId: String, fixes: List<LineFix>, onRevert: (String, LineFix) -> Unit): View? {
-        val applied = fixes.filter { it.applied }
+    fun fixedWords(ui: Ui, lineId: String, src: String, fixes: List<LineFix>, onRevert: (String, LineFix) -> Unit): View? {
+        val applied = fixes.filter { it.applied && Correction.apply(listOf(it), src).marks.isNotEmpty() }
         if (applied.isEmpty()) return null
         val box = ui.stack(6)
         for (f in applied) {
@@ -131,7 +131,7 @@ object FixViews {
     /// user, one at a time ( /  / …). Nothing when there was nothing to fix.
     fun reviewBanner(ui: Ui, fixes: LiveFixes, s: Session, onShow: (String) -> Unit, onEdit: (TranscriptLine, String) -> Unit): View? {
         val waiting = fixes.pending(s.id)
-        val fixed = fixes.store.lines(s.id).sumOf { l -> (l.fixes ?: emptyList()).count { it.applied } }
+        val fixed = fixes.store.lines(s.id).sumOf { l -> Correction.apply(l.fixes ?: emptyList(), l.src).marks.size }
         val first = waiting.firstOrNull()
         if (first == null) return if (fixed > 0) ui.text(LF("Misheard words fixed: %lld", fixed), 13f, Palette.tertiary) else null
         val (from, to) = Correction.label(first.fix)
@@ -159,7 +159,7 @@ object FixViews {
         lateinit var d: android.app.Dialog
         val box = ui.stack(10)
         box.addView(ui.text(text(ui, line), 16f, Palette.ink).apply { leading(1.5f); setPadding(ui.dp(8), 0, ui.dp(8), 0) })
-        fixedWords(ui, line.id, line.fixes ?: emptyList()) { id, f -> d.dismiss(); app.fixes.revert(f, id, sessionId) }
+        fixedWords(ui, line.id, line.src, line.fixes ?: emptyList()) { id, f -> d.dismiss(); app.fixes.revert(f, id, sessionId) }
             ?.let { box.addView(it, ui.lp().apply { leftMargin = ui.dp(8) }) }
         box.addView(ui.sheetAction(R.drawable.i_edit, L("Edit line…")) { d.dismiss(); edit(activity, ui, app, sessionId, line, line.shown) })
         d = ui.sheet(activity, null, box)

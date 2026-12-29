@@ -118,7 +118,7 @@ class FaceActivity : Activity() {
         shown = key
         // What each side reads, in their own language.
         val mine = line?.speaker == "me"
-        val translated = line?.dst?.takeIf { it.isNotEmpty() && it != line.shown }
+        val translated = line?.dst?.takeIf { it.isNotEmpty() && it != line.shown && it != line.src }
         theirLabel.text = NotesViews.languageName(their)
         theirText.text = when { line == null -> "…"; mine -> translated ?: "…"; else -> line.shown }
         // My line was said with Speak: the other side heard its translation (Interpreting, as on the Mac).

@@ -33,6 +33,8 @@ from typing import Any
 
 import numpy as np
 
+from tinyasr_backend import TinyAsrPool, tinyasr_cache_dir
+
 LANG_NAME_TO_CODE = {
     "english": "en",
     "persian": "fa",
@@ -54,6 +56,8 @@ MODELS_CATALOG = [
     {"id": "whisper-small", "object": "model", "input_modalities": ["audio", "text"], "output_modalities": ["text"]},
     {"id": "whisper-base", "object": "model", "input_modalities": ["audio", "text"], "output_modalities": ["text"]},
     {"id": "whisper-medium", "object": "model", "input_modalities": ["audio", "text"], "output_modalities": ["text"]},
+    {"id": "tinyasr-en-fa", "object": "model", "input_modalities": ["audio", "text"], "output_modalities": ["text"]},
+    {"id": "tinyasr-fa", "object": "model", "input_modalities": ["audio", "text"], "output_modalities": ["text"]},
 ]
 
 
@@ -104,6 +108,7 @@ class WhisperPool:
 
 
 WHISPER = WhisperPool()
+TINYASR = TinyAsrPool()
 
 
 def wav_rms(wav_bytes: bytes) -> float:
@@ -259,8 +264,24 @@ def handle_audio(model_id: str, wav_bytes: bytes, sys_text: str, usr_text: str) 
     if audio_np.size < 1600:
         return "NONE"
 
-    model = WHISPER.get(model_id)
     hint = detect_hint_lang(sys_text)
+    if model_id.strip().lower().startswith("tinyasr-"):
+        try:
+            original, detected = TINYASR.transcribe(audio_np, model_id, hint)
+            if not original:
+                return "NONE"
+            lang = normalize_lang(detected or hint or "fa")
+            target = detect_target_lang(sys_text + "\n" + usr_text)
+            if "TRANSLATION:" in usr_text:
+                translated = original if lang == target else translate_free(original, lang, target)
+                return f"LANG: {lang}\nORIGINAL: {original}\nTRANSLATION: {translated}"
+            return original
+        except Exception as exc:
+            import sys
+
+            print(f"[offline_server] TinyASR unavailable ({exc}); falling back to whisper-small", file=sys.stderr)
+
+    model = WHISPER.get(model_id)
     # Keep language=None so trilingual switching (EN <-> FA <-> FR) works mid-meeting!
     segments, info = model.transcribe(
         audio_np,
@@ -371,7 +392,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0].rstrip("/")
         if path in ("/health", "/v1/health"):
-            self._send_json(200, {"status": "ok", "whisper_root": str(whisper_cache_dir())})
+            self._send_json(
+                200,
+                {
+                    "status": "ok",
+                    "whisper_root": str(whisper_cache_dir()),
+                    "tinyasr_available": TINYASR.is_available(),
+                    "tinyasr_root": str(tinyasr_cache_dir()),
+                },
+            )
             return
         if path in ("/v1/models", "/models"):
             self._send_json(200, {"object": "list", "data": MODELS_CATALOG})

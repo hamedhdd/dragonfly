@@ -1672,7 +1672,12 @@ final class AppModel: ObservableObject {
         if let t = recentMeetingSegs[segID] { recentMeeting.append(.init(text: text, start: t.start, end: t.end)) }
         if heldJoin?.seg.id == segID { heldJoin?.translation = text }
         if let i = heldRoom.firstIndex(where: { $0.id == segID }) { heldRoom[i].seg.translation = text }
-        guard let line = lineForSegment[segID], !refinedLines.contains(line) else { return }
+        guard let line = lineForSegment[segID] else { return }
+        if refinedLines.contains(line),
+           let id = store.liveID,
+           store.session(id)?.lines.first(where: { $0.id == line })?.dst != nil {
+            return
+        }
         store.setTranslation(lineID: line, text)
     }
 
@@ -1710,14 +1715,23 @@ final class AppModel: ObservableObject {
         settling.remove(line)
         let parts = entry.segs.map { $0.settled! }
         let whole = parts.dropFirst().reduce(parts[0]) { HeardText.join($0, $1) }
-        guard let rec = store.session(entry.session)?.lines.first(where: { $0.id == line }), whole != rec.src else { return }
-        store.setSource(in: entry.session, lineID: line, whole)
-        fixes.applyKnown(lineID: line, in: entry.session)
-        refinedLines.insert(line)
-        contentLog("REFINE \(line): \(rec.src) => \(whole)")
-        guard rec.dst != nil else { return }
+        guard let rec = store.session(entry.session)?.lines.first(where: { $0.id == line }),
+              whole != rec.src || rec.dst == nil else { return }
+        if whole != rec.src {
+            store.setSource(in: entry.session, lineID: line, whole)
+            fixes.reconcile(lineID: line, in: entry.session)
+            refinedLines.insert(line)
+            contentLog("REFINE \(line): \(rec.src) => \(whole)")
+        }
+        let engine = rec.via == "room" && roomListen.isRunning ? roomListen : listen
+        guard !engine.translationOff() else { return }
+        let target = rec.dstLang.isEmpty
+            ? settings.resolvedTarget(source: rec.srcLang == "auto" ? engine.activeLang?.code : rec.srcLang)
+            : rec.dstLang
         Task { [weak self] in
-            guard let self, let out = await self.listen.translate(whole, source: rec.srcLang, target: rec.dstLang) else { return }
+            guard let self else { return }
+            let translator = rec.via == "room" && self.roomListen.isRunning ? self.roomListen : self.listen
+            guard let out = await translator.translate(whole, source: rec.srcLang, target: target) else { return }
             // Joined again meanwhile: that line's own settling translates it.
             guard self.store.session(entry.session)?.lines.first(where: { $0.id == line })?.src == whole else { return }
             self.store.setTranslation(in: entry.session, lineID: line, out)
@@ -1813,7 +1827,8 @@ final class AppModel: ObservableObject {
         store.setSource(lineID: prev.line, text)
         if let id = store.liveID { fixes.applyKnown(lineID: prev.line, in: id) }
         trackRefining(seg, line: prev.line)
-        listen.join(seg.id, into: prev.seg.id, text: text)
+        let engine = seg.id >= ListenEngine.roomIDs ? roomListen : listen
+        engine.join(seg.id, into: prev.seg.id, text: text)
         contentLog("JOIN \(prev.line) += \(seg.text)")
         heardWords()
     }
@@ -1822,11 +1837,14 @@ final class AppModel: ObservableObject {
         lineCounter += 1
         let id = "h\(lineCounter)-\(seg.id)"
         lineForSegment[seg.id] = id
+        let fromRoom = seg.id >= ListenEngine.roomIDs
+        let engine = fromRoom ? roomListen : listen
+        let dstLang = settings.resolvedTarget(source: seg.sourceCode == "auto" ? engine.activeLang?.code : seg.sourceCode)
         store.append(TranscriptLine(id: id, t: t, speaker: "them", src: seg.text, dst: translation ?? seg.translation,
-                                    srcLang: seg.sourceCode, dstLang: listen.resolvedTarget,
+                                    srcLang: seg.sourceCode, dstLang: dstLang,
                                     // In person alone too: a meeting switched to it from In person
                                     // would otherwise mark its later room lines .
-                                    via: seg.id >= ListenEngine.roomIDs || settings.listensToRoom ? "room" : nil))
+                                    via: fromRoom || settings.listensToRoom ? "room" : nil))
         if let live = store.liveID { fixes.applyKnown(lineID: id, in: live) }
         trackRefining(seg, line: id)
         var kept = seg

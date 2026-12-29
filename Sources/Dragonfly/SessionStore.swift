@@ -553,11 +553,12 @@ enum TranscriptExport {
         guard let n, !n.isEmpty else { return "" }
         var out = "## \(L("Notes"))\n\n\(n.summary)\n\n"
         for t in n.topics {
-            out += "### \(clock(t.start)) \(t.title)\n\n"
+            out += "### \(clock(t.start)) \(NotesEngine.shortenedTitle(t.title))\n\n"
             if !t.summary.isEmpty { out += "\(t.summary)\n\n" }
             for p in t.points { out += "- \(p)\n" }
             if let f = t.fishbone {
-                out += "\n**\(f.question)**\n\n"
+                let q = f.question.isEmpty ? L("Why") : f.question
+                out += "\n**\(q)**\n\n"
                 for b in f.branches { out += "- \(b.label)：\(b.detail)\n" }
             }
             out += "\n"
@@ -574,7 +575,8 @@ enum TranscriptExport {
 
     static func markdown(_ s: Session) -> String {
         var out = "# \(s.displayTitle)\n\n\(header(s))\n\n"
-        let notes = notesMarkdown(s.notes)
+        let named = s.notes.map { SpeakerLabels.named($0, SpeakerLabels.names(s)) }
+        let notes = notesMarkdown(named)
         if !notes.isEmpty { out += notes + "## \(L("Transcript"))\n\n" }
         let numbers = speakerNumbers(s), names = SpeakerLabels.names(s)
         for l in s.lines {
@@ -619,15 +621,16 @@ enum TranscriptExport {
         }
         add(s.displayTitle, size: 20, weight: .bold, after: 6)
         add(header(s), size: 10, color: .darkGray, after: 14)
-        if let n = s.notes, !n.isEmpty {
+        if let rawNotes = s.notes, !rawNotes.isEmpty {
+            let n = SpeakerLabels.named(rawNotes, SpeakerLabels.names(s))
             add(L("Notes"), size: 15, weight: .bold, after: 6)
             add(n.summary, size: 11, after: 10)
             for t in n.topics {
-                add("\(clock(t.start))  \(t.title)", size: 12, weight: .semibold, after: 3)
+                add("\(clock(t.start))  \(NotesEngine.shortenedTitle(t.title))", size: 12, weight: .semibold, after: 3)
                 if !t.summary.isEmpty { add(t.summary, size: 11, color: .darkGray, after: 3) }
                 for p in t.points { add("• \(p)", size: 11, after: 2) }
                 if let f = t.fishbone {
-                    add(f.question, size: 11, weight: .semibold, after: 2)
+                    add(f.question.isEmpty ? L("Why") : f.question, size: 11, weight: .semibold, after: 2)
                     for b in f.branches { add("  – \(b.label)：\(b.detail)", size: 11, after: 2) }
                 }
                 add("", size: 6, after: 4)

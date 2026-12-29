@@ -8,7 +8,7 @@ import shutil
 import threading
 from datetime import datetime
 
-from . import aac, speakers, strings
+from . import aac, notes as notesmod, speakers, strings
 from .models import Session, now
 from .support import Log, Paths, clock
 
@@ -436,13 +436,13 @@ def notes_markdown(n) -> str:
         return ""
     b = ["## %s\n\n%s\n\n" % (L("Notes"), n.summary)]
     for t in n.topics:
-        b.append("### %s %s\n\n" % (clock(t.start), t.title))
+        b.append("### %s %s\n\n" % (clock(t.start), notesmod.shortened_title(t.title)))
         if t.summary:
             b.append(t.summary + "\n\n")
         for p in t.points:
             b.append("- %s\n" % p)
         if t.fishbone is not None:
-            b.append("\n**%s**\n\n" % t.fishbone.question)
+            b.append("\n**%s**\n\n" % (t.fishbone.question or L("Why")))
             for br in t.fishbone.branches:
                 b.append("- %s: %s\n" % (br.label, br.detail))
         b.append("\n")
@@ -462,7 +462,7 @@ def markdown(s: Session, voices: bool = False) -> str:
     shown = speakers.names(s) if nums else {}
     out = ["# %s\n\n%s\n\n" % (display_title(s), header(s))]
     # Names given since the AI wrote "Speaker 6" show in the notes too, as in the window.
-    notes = notes_markdown(speakers.named(s.notes, shown))
+    notes = notes_markdown(speakers.named(s.notes, speakers.names(s)))
     if notes:
         out.append(notes + "## %s\n\n" % strings.L("Transcript"))
     for l in s.lines:

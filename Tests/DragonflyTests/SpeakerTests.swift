@@ -200,4 +200,39 @@ import Testing
         c.merge(1, into: 0)
         #expect(c.label(unit(1), seconds: 1) == 0)
     }
+
+    @Test func selfGreetingIsRejectedWhileRealIntroductionPasses() {
+        var ls = (0..<5).map { i in
+            TranscriptLine(id: "a\(i)", t: Double(i), speaker: "them",
+                           src: i == 0 ? "大家好肖老师好我是左屏大家叫我左老师" : "我们都在带队转型也很焦虑",
+                           dst: nil, srcLang: "zh-CN", dstLang: "en", voice: 17)
+        }
+        ls += (0..<5).map { i in
+            TranscriptLine(id: "b\(i)", t: Double(10 + i), speaker: "them", src: "欢迎大家来到今天下午的交流活动",
+                           dst: nil, srcLang: "zh-CN", dstLang: "en", voice: 0)
+        }
+        let s = Session(id: "s", title: "t", startedAt: Date(), endedAt: nil, lines: ls, hasAudio: false)
+        let bad = SpeakerNameGuess.read(#"{"speakers":[{"speaker":1,"name":"肖老师","evidence":"L1"}]}"#, s)
+        #expect(bad.found.isEmpty)
+        #expect(bad.refuted == [17: "肖老师"])
+        let good = SpeakerNameGuess.read(#"{"speakers":[{"speaker":1,"name":"左老师","evidence":"L1"}]}"#, s)
+        #expect(good.found[17]?.name == "左老师")
+    }
+
+    @Test func longMeetingSampleKeepsOpeningIntroductionsAndFishboneSwapsNames() {
+        let all = (0..<600).map { line($0, $0 % 2) }
+        let sampled = SpeakerNameGuess.sample(all)
+        #expect(sampled.count == 400)
+        #expect(sampled.first?.id == "l0" && sampled[119].id == "l119")
+        #expect(sampled[120].id == "l320" && sampled.last?.id == "l599")
+        var notes = MeetingNotes()
+        notes.summary = "Speaker14 raised talent development"
+        notes.topics = [NoteTopic(start: 0, title: "Speaker14 on bottlenecks", summary: "Speaker 14 problem", points: ["Speaker14"],
+                                  fishbone: Fishbone(question: "Why Speaker14 is stuck",
+                                                     branches: [FishboneBranch(label: "Speaker14", detail: "Speaker 14 seeks a plan", t: 0, support: 1)]))]
+        let named = SpeakerLabels.named(notes, [14: "Director Li"])
+        #expect(named.topics[0].fishbone?.question == "Why Director Li is stuck")
+        #expect(named.topics[0].fishbone?.branches[0].label == "Director Li")
+        #expect(named.topics[0].fishbone?.branches[0].detail == "Director Li seeks a plan")
+    }
 }

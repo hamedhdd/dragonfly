@@ -73,7 +73,7 @@ struct FixReviewBanner: View {
 
     var body: some View {
         let waiting = fixes.pending(in: session.id)
-        let fixedCount = session.lines.reduce(0) { $0 + ($1.fixes ?? []).filter(\.applied).count }
+        let fixedCount = session.lines.reduce(0) { $0 + Correction.apply($1.fixes ?? [], to: $1.src).marks.count }
         if let first = waiting.first {
             let c = Correction.label(first.fix)
             HStack(spacing: 10) {

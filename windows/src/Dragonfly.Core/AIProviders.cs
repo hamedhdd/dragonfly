@@ -31,10 +31,11 @@ public sealed record AIProvider(string Id, string Name, string? Base, string? Si
         [new("gemini-2.5-flash", "Audio & text"), new("gpt-4o-audio-preview", "Audio input")],
         [], [], Spacing: 0.15);
 
-    /// Zero-API-key local mode backed by faster-whisper + local translation (windows/tools/offline_server.py).
+    /// Zero-API-key local mode backed by faster-whisper / TinyASR + local translation (windows/tools/offline_server.py).
     public static readonly AIProvider Offline = new("offline", "Offline mode (local Whisper)", "http://127.0.0.1:18421/v1/", null,
         [new("offline-local", "Local")],
-        [new("whisper-small", "Balanced"), new("whisper-base", "Fastest"), new("whisper-medium", "More accurate")],
+        [new("whisper-small", "Balanced"), new("whisper-base", "Fastest"), new("whisper-medium", "More accurate"),
+         new("tinyasr-en-fa", "TinyASR Persian + English (fast, 36 MB)"), new("tinyasr-fa", "TinyASR Persian (fast, 34 MB)")],
         [], [], Spacing: 0.05);
 
     public static readonly AIProvider OpenRouter = new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1/", "https://openrouter.ai/settings/keys",

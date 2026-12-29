@@ -2,6 +2,34 @@
 
 All notable changes to **Dragonfly** are documented in this file following [Keep a Changelog](https://keepachangelog.com/) conventions.
 
+## [1.11.0] — 2026-12-29
+
+### Added
+- **TinyASR Offline Persian & Bilingual EN-FA Speech Recognition**:
+  - Added [`windows/tools/tinyasr_backend.py`](windows/tools/tinyasr_backend.py) (`ctypes` C API v10 wrapper for `dkaraush/tinyasr`, Apache-2.0, with `tinylid` language identification and thread-safe `TinyAsrPool`).
+  - Added [`windows/tools/build_tinyasr.py`](windows/tools/build_tinyasr.py) (sparse-clones `src` + `include` from `dkaraush/tinyasr`, compiles `tinyasr.dll` / `libtinyasr.{so,dylib}` with Rust >= 1.89, and downloads INT4 `fa.tzf`, `en-fa.tzf`, `silero_vad.onnx`, and `tinylid.bin` models into gitignored `windows/tools/tinyasr/`).
+  - Added [`windows/tools/test_tinyasr.py`](windows/tools/test_tinyasr.py) end-to-end verification script testing `tinyasr-en-fa` + `tinylid`, `tinyasr-fa`, and `offline_server.handle_audio`.
+  - Wired `tinyasr-en-fa` (~36 MB) and `tinyasr-fa` (~34 MB) into `windows/tools/offline_server.py` (`MODELS_CATALOG`, `handle_audio` with graceful Whisper fallback, and `/health` reporting `tinyasr_available` / `tinyasr_root`).
+  - Exposed `tinyasr-en-fa` and `tinyasr-fa` in `AIProvider.Offline.HearModels` across **Windows**, **macOS**, **Linux**, and **Android**.
+- **Long-Meeting Draft Notes & Rewrite Workflow (all 4 platforms)**:
+  - Added post-meeting draft-note banners (`"Meeting ended; draft notes saved"`, `"Draft notes · full notes not yet written"`, `"Writing full notes…"`) with one-click **Write Full Notes**, **Rewrite Notes**, **Add Key**, and dev-only **Copy Record ID** actions.
+  - Added `"Add Key"`, `"Why"`, and the 6 new notes/draft keys to `Resources/{en,fa,fr}.lproj/Localizable.strings`.
+  - Added `reconcile` in `LiveFixes` across all 4 platforms to narrow core spans and drop resolved fixes.
+  - Added `SpeakerID` / `Speakers` centroid adaptation guards, expanded `sample()` (first 120 + last 280 lines), and `isSelfGreeting` / `is_self_greeting` filtering.
+
+### Changed
+- **Meeting Notes Stability & Quality (all 4 platforms)**:
+  - Capped live notes batches (`LIVE_BATCH = 60`) with exponential backoff (`retry_after` / `live_end`) for long meetings.
+  - Enforced shortened topic titles (`TOPIC_TITLE_LIMIT = 48`) with tooltips, monotonic merge/carry-time bounds, fishbone branch cap (5) and empty-question validation (`"Why"`), conclusion/todo timestamp jump buttons, and `distinct_dst` (`dst != src`) gating for applied-fix chips.
+- **Speaker Clustering Tuning (all 4 platforms)**:
+  - Tuned `VoiceClusterer` thresholds (`JOIN = 0.56`, `START_NEW = 0.52`, `ADAPT_SECONDS = 1.5`, `ADAPT_SIMILARITY = 0.64`) with guarded centroid updates.
+
+### Fixed
+- **macOS Memory Leak (`Recognition.swift`)**: Added `finalize(through:)` to `RecordHearing` and `RecordTrack` and called it safely inside `TeeStream` to prevent unbounded audio buffer growth (~12 GB on long meetings).
+- **Windows Room-Mic Hallucination & Prompt-Echo Filter (`Translator.cs`)**: Dropped stray noise words (`so`, `just`, `you`, `the`, `and`, `but`, `click`) and echoed prompt fragments in `ParseHeard`.
+- **Windows TTS Idle Timeout & Empty-Stream Retry (`AIClient.cs`, `Speak.cs`)**: Added per-chunk SSE idle timeout (`SpeechIdle = 20`), raised `AIException(Kind.Parse)` with diagnostics on empty audio streams, and retried voice synthesis up to 2 attempts in `SpeakEngine.Voice`.
+- **Upstream Test Alignment**: Ported long-meeting, live-fix reconcile, speaker, room-mic hallucination, and TTS retry unit tests across Windows (`231 passed`), Linux (`357 passed`), macOS, and Android.
+
 ## [1.10.3] — 2026-12-12
 
 ### Changed

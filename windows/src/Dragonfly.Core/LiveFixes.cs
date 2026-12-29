@@ -102,6 +102,36 @@ public sealed class LiveFixes
         Changed?.Invoke();
     }
 
+    public void Reconcile(string id, string lineId)
+    {
+        lock (gate)
+        {
+            if (Line(id, lineId) is not { } l) return;
+            var kept = new List<LineFix>();
+            foreach (var f in l.Fixes ?? [])
+            {
+                if (f.Off == true)
+                {
+                    if (l.Src.Contains(f.From, StringComparison.Ordinal)) kept.Add(f);
+                    continue;
+                }
+                if (Correction.WordIn(f.From, l.Src) >= 0 || l.Src.Contains(f.From, StringComparison.Ordinal))
+                {
+                    kept.Add(f);
+                    continue;
+                }
+                var c = Correction.Core(f.From, f.To);
+                if (Correction.Length(c.From) >= 2 && c.To.Length > 0 && c.From != f.From
+                    && (Correction.WordIn(c.From, l.Src) >= 0 || l.Src.Contains(c.From, StringComparison.Ordinal)))
+                {
+                    kept.Add(new LineFix { From = c.From, To = c.To, Ask = f.Ask, Off = f.Off, User = f.User });
+                }
+            }
+            Set(settings.FixMisheard ? Known(l.Src, kept) : kept, lineId, id);
+        }
+        Changed?.Invoke();
+    }
+
     List<LineFix> Known(string src, IReadOnlyList<LineFix> fixes)
     {
         var out_ = fixes.ToList();

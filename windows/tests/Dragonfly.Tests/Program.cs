@@ -883,6 +883,10 @@ static class Tests
         Equal(null, n.Todos[0].Owner, "empty owner is none");
         Equal("Strip", string.Join(",", n.Terms[0].Heard), "the correct spelling isn't a mishearing");
         Equal(null, NotesEngine.Parse("not json", [], 0), "garbage");
+        Check(Enumerable.Range(1, 5).Select(NotesEngine.RetryAfter).SequenceEqual([45.0, 90, 180, 360, 360]), "failed live updates wait longer each time");
+        Equal(60, NotesEngine.LiveEnd(0, 720), "a live update sends at most one batch of new lines");
+        Equal(720, NotesEngine.LiveEnd(700, 720), "the last batch ends at the newest line");
+        Equal(720, NotesEngine.LiveEnd(900, 720), "covered past the end stays at the end");
         Equal(null, NotesEngine.Parse("{}", [], 0), "empty notes");
     }
 
@@ -1703,6 +1707,23 @@ static class Tests
         finally { AIClient.Spacing = old; }
         Check(PressSpeech.Filler("嗯嗯。") && PressSpeech.Filler("Um, uh...") && !PressSpeech.Filler("嗯，好的。") && !PressSpeech.Filler("OK."), "fillers");
         Check(PressSpeech.Filler("翻译结果：") && PressSpeech.Filler("Translation:") && !PressSpeech.Filler("我想补充三点：价格、时间和人手。"), "a bare heading is no sentence");
+    }
+
+    public static void DropsWhatARoomMicMadeUp()
+    {
+        foreach (var o in new[] { "So.", "Just.", "You.", "Click.", "Click. Click.", "So, just.", "Um, so." })
+            Check(Translator.IsNoise(o), $"made up: {o}");
+        foreach (var o in new[] { "Yes.", "No.", "Okay.", "Yeah.", "Thank you.", "Thanks.", "So good.", "Just a second.", "You know what?",
+                                  "What?", "Sorry.", "That's true.", "I think I have to go." })
+            Check(!Translator.IsNoise(o), $"said: {o}");
+        Equal(null, Translator.ParseHeard("LANG: en\nORIGINAL: You transcribe and interpret meeting audio into English.\nTRANSLATION: You transcribe and interpret meeting audio into English.", "en", null), "the prompt as what was said");
+        var prompt = Translator.HearPrompt("ja", "zh-CN", ["Dragonfly"]) + "\n" + Translator.HearInstruction("ja");
+        foreach (var s in prompt.Split(['\n', '.', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(s => s.Count(char.IsLetter) > 12))
+            Check(Translator.IsPromptEcho(s), $"prompt sentence caught: {s}");
+        Check(Translator.IsPromptEcho(prompt), "the whole prompt at once");
+        foreach (var o in new[] { "Let's interpret the numbers for the meeting.", "我们开会吧。", "Can you translate this into Japanese?",
+                                  "Its translation into Japanese is ready next week.", "The meeting has mostly been in the afternoon lately, right?" })
+            Check(!Translator.IsPromptEcho(o), $"not the prompt: {o}");
     }
 
     public static void EchoIsDroppedOnlyFromThePlainMic()
@@ -2872,6 +2893,101 @@ static class Tests
         finally { AIClient.Spacing = old; }
     }
 
+    sealed class Drip(byte[][] pieces, int gap, bool stall) : Stream
+    {
+        int next;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
+        {
+            if (next == pieces.Length)
+            {
+                if (stall) await Task.Delay(Timeout.Infinite, cancel);
+                return 0;
+            }
+            await Task.Delay(gap, cancel);
+            var piece = pieces[next++];
+            piece.CopyTo(buffer);
+            return piece.Length;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    static byte[] Bytes(string s) => System.Text.Encoding.UTF8.GetBytes(s);
+
+    static Service Slow(string type, byte[][] pieces, bool stall = false) => new((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+    {
+        Content = new StreamContent(new Drip(pieces, 200, stall)) { Headers = { ContentType = new(type) } },
+    });
+
+    public static async Task SpeechKeepsGoingWhileDataKeepsArriving()
+    {
+        var old = AIClient.Spacing; AIClient.Spacing = 0;
+        var idle = AIClient.SpeechIdle; AIClient.SpeechIdle = 0.5;
+        try
+        {
+            var pcm = Slow("audio/pcm", [[1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0]]);
+            var (ai, _) = Using(pcm, "openrouter");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            Equal("1,0,2,0,3,0,4,0,5,0,6,0", await Joined(ai.Speech("Hi", null)), "raw PCM longer than the limit");
+            Check(timer.Elapsed.TotalSeconds > 0.5, "it did outlast the limit");
+            var sse = Slow("text/event-stream", Enumerable.Range(1, 6).Select(i => Bytes($"data: {{\"audio\":\"{Convert.ToBase64String([(byte)i, 0])}\"}}\n\n")).Append(Bytes("data: {\"type\":\"speech.audio.done\"}\n\n")).ToArray());
+            (ai, _) = Using(sse, "zenmux");
+            Equal("1,0,2,0,3,0,4,0,5,0,6,0", await Joined(ai.Speech("Hi", null)), "SSE longer than the limit");
+        }
+        finally { AIClient.Spacing = old; AIClient.SpeechIdle = idle; }
+    }
+
+    public static async Task SpeechTimesOutWhenTheServiceGoesQuiet()
+    {
+        var old = AIClient.Spacing; AIClient.Spacing = 0;
+        var idle = AIClient.SpeechIdle; AIClient.SpeechIdle = 0.5;
+        try
+        {
+            var (ai, _) = Using(Slow("audio/pcm", [[1, 0]], stall: true), "openrouter");
+            var got = new List<byte>();
+            var kind = AIException.Kind.Parse;
+            try { await foreach (var c in ai.Speech("Hi", null)) got.AddRange(c); }
+            catch (AIException e) { kind = e.Failure; }
+            Equal("1,0", string.Join(",", got), "the first chunk arrived");
+            Equal(AIException.Kind.Timeout, kind, "then silence times out");
+        }
+        finally { AIClient.Spacing = old; AIClient.SpeechIdle = idle; }
+    }
+
+    public static async Task AnEmptyVoiceReplyIsTriedAgain()
+    {
+        var old = AIClient.Spacing; AIClient.Spacing = 0;
+        try
+        {
+            int n = 0;
+            var flaky = new Service((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(n++ == 0 ? "data: {\"error\":{\"message\":\"busy\"}}\n\n" : "data: {\"audio\":\"AQACAA==\"}\n\ndata: {\"type\":\"speech.audio.done\"}\n\n", System.Text.Encoding.UTF8, "text/event-stream"),
+            });
+            var (ai, s) = Using(flaky, "zenmux");
+            s.SpeakVoices["ja"] = "cloud:Kore";
+            var voice = new NoVoice();
+            var engine = new SpeakEngine(ai, new Translator(ai), new SessionStore(), s, () => "ja", () => null, voice);
+            Check(await engine.Voice("はい", "ja", new Sink()), "spoken");
+            Equal(("cloud", 2, 0), (engine.LastVoice, flaky.Sent.Count, voice.Calls), "by cloud on the second try, Windows not asked");
+            var empty = new Service((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("data: {\"type\":\"speech.audio.done\"}\n\n", System.Text.Encoding.UTF8, "text/event-stream") });
+            var (ai2, s2) = Using(empty, "zenmux");
+            s2.SpeakVoices["ja"] = "cloud:Kore";
+            var engine2 = new SpeakEngine(ai2, new Translator(ai2), new SessionStore(), s2, () => "ja", () => null, voice);
+            Check(await engine2.Voice("はい", "ja", new Sink()), "still spoken");
+            Equal(("system", 2), (engine2.LastVoice, empty.Sent.Count), "Windows after two empty replies");
+        }
+        finally { AIClient.Spacing = old; }
+    }
+
     public static async Task NoVoiceModelMeansWindowsSpeaks()
     {
         var old = AIClient.Spacing; AIClient.Spacing = 0;
@@ -3840,7 +3956,193 @@ static class Tests
     {
         Equal("0+6,8+6", string.Join(",", TranscriptSearch.Spans("Budget, budget, done", ["budget"]).Select(s => $"{s.Start}+{s.Length}")), "both, any case");
         Equal("0+4", string.Join(",", TranscriptSearch.Spans("江充江松说", ["江充", "江松"]).Select(s => $"{s.Start}+{s.Length}")), "touching terms merge");
-        Equal(0, TranscriptSearch.Spans("nothing here", ["budget"]).Count, "nothing to mark");
+        Check(TranscriptSearch.Spans("nothing here", ["budget"]).Count == 0, "nothing to mark");
+    }
+
+    // MARK: notes, voices, fixes, and export sync
+
+    public static void NotesMergeAndCarryTimesEnforceMonotonicFloorAndBounds()
+    {
+        var old = new List<NoteTopic>
+        {
+            new() { Start = 0, Title = "t0", Summary = "s0", Points = ["p0"], PointTimes = [0] },
+            new() { Start = 300, Title = "t1", Summary = "s1", Points = ["p1"], PointTimes = [300] },
+            new() { Start = 320, Title = "t1b", Summary = "s1b", Points = ["p1b"], PointTimes = [320] },
+        };
+        var reply = new List<NoteTopic>
+        {
+            new() { Start = 10, Title = "t2", Summary = "s2", Points = ["p2"], PointTimes = [5] },
+            new() { Start = 50, Title = "t3", Summary = "s3", Points = ["p3"], PointTimes = [350] },
+        };
+        var merged = NotesEngine.Merge(old, 2, reply);
+        Equal(300.0, merged[2].Start, "tail start cannot go earlier than frozen floor");
+        Equal(null, merged[2].PointTimes, "out-of-order point times below floor dropped");
+        Equal(300.0, merged[3].Start, "subsequent topic respects floor");
+        Equal(350.0, merged[3].PointTime(0), "valid point time above floor kept");
+
+        var thinned = NotesEngine.Thinned([Topic(500, "a"), Topic(100, "b"), Topic(200, "c")], 2, 600);
+        Equal(2, thinned.Count, "thinned clamps negative spans");
+
+        var a = new NoteTopic { Start = 0, Title = "第一阶段产品设计与用户访谈讨论", Summary = "第一句总结非常清晰完整。" + new string('甲', 90), Points = ["a"] };
+        var b = new NoteTopic { Start = 100, Title = "第二阶段技术架构与后端性能优化", Summary = "第二句总结也很长。" + new string('乙', 90), Points = ["b"] };
+        var joined = NotesEngine.Joined(a, b);
+        Check(joined.Title.Length <= NotesEngine.TopicTitleLimit + 1, "joined title bounded");
+        Check(joined.Summary.Length <= NotesEngine.TopicSummaryLimit + 1, "joined summary bounded");
+        var chained = NotesEngine.ShortenedTitle("A / B / C / D / " + new string('长', 40));
+        Check(chained.EndsWith("…") && chained.Length <= NotesEngine.TopicTitleLimit + 1, "shortened title caps slash chain");
+    }
+
+    public static void CarryTimesPreservesSupportAndMonotonicFloor()
+    {
+        var old = new MeetingNotes
+        {
+            Topics =
+            [
+                new NoteTopic
+                {
+                    Start = 200, Title = "t0", Points = ["early"], PointTimes = [10],
+                    Fishbone = new Fishbone { Question = "为什么慢", Branches = [new FishboneBranch { Label = "网络", Detail = "抖动", T = 45, Support = 2 }] },
+                },
+            ],
+            Conclusions = [new NoteItem { Text = "下周发布", T = 30, Support = 3 }],
+            Todos = [new NoteItem { Text = "补测试", T = 60, Support = 2 }],
+        };
+        var next = new MeetingNotes
+        {
+            Topics =
+            [
+                new NoteTopic { Start = 200, Title = "t0", Points = ["p0"], PointTimes = [200] },
+                new NoteTopic
+                {
+                    Start = 50, Title = "t1", Points = ["early"], PointTimes = [40],
+                    Fishbone = new Fishbone { Question = "为什么慢", Branches = [new FishboneBranch { Label = "网络", Detail = "抖动", T = null, Support = 0 }] },
+                },
+            ],
+            Conclusions = [new NoteItem { Text = "下周发布", T = null, Support = 0 }],
+            Todos = [new NoteItem { Text = "补测试", T = null, Support = 0 }],
+        };
+        NotesEngine.CarryTimes(old, next);
+        Equal(200.0, next.Topics[1].Start, "carry times enforces monotonic topic floor");
+        Equal(null, next.Topics[1].PointTimes, "carry times ignores earlier point times below floor");
+        Equal(30.0, next.Conclusions[0].T, "conclusion keeps earliest time");
+        Equal(3, next.Conclusions[0].Support, "conclusion preserves support");
+        Equal(60.0, next.Todos[0].T, "todo keeps earliest time");
+        Equal(2, next.Todos[0].Support, "todo preserves support");
+        Equal(45.0, next.Topics[1].Fishbone!.Branches[0].T, "fishbone branch keeps earliest time");
+        Equal(2, next.Topics[1].Fishbone!.Branches[0].Support, "fishbone branch preserves support");
+    }
+
+    public static void NotesParseCapsAndFiltersFishbones()
+    {
+        var raw = """
+        {
+          "summary": "总结",
+          "topics": [
+            {
+              "start": 0, "title": "退化鱼骨", "summary": "s", "points": [],
+              "fishbone": { "question": "", "branches": [
+                {"label": "a", "detail": "d1", "evidence": []},
+                {"label": "b", "detail": "d2", "evidence": []}
+              ]}
+            },
+            {
+              "start": 10, "title": "超长鱼骨", "summary": "s", "points": [],
+              "fishbone": { "question": "为什么延期", "branches": [
+                {"label": "b1", "detail": "d1", "evidence": ["L1"]},
+                {"label": "b2", "detail": "d2", "evidence": ["L1"]},
+                {"label": "b3", "detail": "d3", "evidence": ["L1"]},
+                {"label": "b4", "detail": "d4", "evidence": ["L1"]},
+                {"label": "b5", "detail": "d5", "evidence": ["L1"]},
+                {"label": "b6", "detail": "d6", "evidence": ["L1"]}
+              ]}
+            }
+          ]
+        }
+        """;
+        var parsed = NotesEngine.Parse(raw, [0, 10], 0)!;
+        Check(parsed.Topics[0].Fishbone is null, "degenerate fishbone with empty question and 0 support dropped");
+        Equal(5, parsed.Topics[1].Fishbone!.Branches.Count, "fishbone branches capped at 5");
+    }
+
+    public static void VoiceClustererThresholdsAndGatedAdaptation()
+    {
+        Equal(0.56f, VoiceClusterer.Join, "join threshold");
+        Equal(0.52f, VoiceClusterer.StartNew, "start new threshold");
+        var c = new VoiceClusterer();
+        Equal(0, c.Label(Unit(1, 0, 0), 2.5), "first voice");
+        Check(c.Label(Unit(0.54f, 0.841665f, 0), 2.5) is null, "between StartNew and Join neither joins nor starts new");
+        Equal(0, c.Label(Unit(0.60f, 0.80f, 0), 2.5), "joins at 0.60 without adapting centroid");
+        Equal(1, c.Label(Unit(0.45f, 0.89302855f, 0), 2.5), "centroid did not drift toward 0.60 vector");
+    }
+
+    public static void SpeakerNameGuessSamplesHeadAndTailAndRejectsSelfGreeting()
+    {
+        var many = Enumerable.Range(0, 500).Select(i => new TranscriptLine { Id = $"l{i}", T = i, Speaker = "them", Src = $"line {i}" }).ToList();
+        var sampled = SpeakerNameGuess.Sample(many);
+        Equal(400, sampled.Count, "sampled to 400 lines");
+        Equal("l0", sampled[0].Id, "head kept");
+        Equal("l119", sampled[119].Id, "first 120 kept");
+        Equal("l220", sampled[120].Id, "last 280 start");
+        Equal("l499", sampled[^1].Id, "tail kept");
+
+        Check(SpeakerNameGuess.IsSelfGreeting("肖老师", "大家好，肖老师好，我是左屏"), "greeting another person");
+        Check(!SpeakerNameGuess.IsSelfGreeting("左屏", "大家好，肖老师好，我是左屏"), "self intro is not a greeting");
+
+        var lines = new List<TranscriptLine>();
+        for (int i = 0; i < 5; i++) lines.Add(new TranscriptLine { Id = $"a{i}", T = i * 5, Speaker = "them", Voice = 1, Src = "我们讨论一下这个季度的产品规划" });
+        for (int i = 0; i < 5; i++) lines.Add(new TranscriptLine { Id = $"b{i}", T = 30 + i * 5, Speaker = "them", Voice = 2, Src = "好的我来补充一下技术细节" });
+        lines[0].Src = "大家好，肖老师好，我是左屏";
+        var session = new Session { Id = "s1", StartedAt = DateTimeOffset.Now, Lines = lines };
+        var reply = "{\"speakers\":[{\"speaker\":1,\"name\":\"肖老师\",\"evidence\":\"L1\"},{\"speaker\":2,\"name\":\"肖老师\",\"evidence\":\"L6\"}]}";
+        var (found, refuted) = SpeakerNameGuess.Read(reply, session);
+        Check(!found.ContainsKey(1) && refuted.GetValueOrDefault(1) == "肖老师", "self-greeting rejected");
+        Equal("肖老师", found[2].Name, "valid speaker kept");
+    }
+
+    public static void SpeakerLabelsNamedAndExportHandleFishboneAndTitles()
+    {
+        var lines = new List<TranscriptLine>();
+        for (int i = 0; i < 5; i++) lines.Add(new TranscriptLine { Id = $"a{i}", T = i * 5, Speaker = "them", Voice = 1, Src = "我们讨论一下这个季度的产品规划" });
+        for (int i = 0; i < 5; i++) lines.Add(new TranscriptLine { Id = $"b{i}", T = 30 + i * 5, Speaker = "them", Voice = 2, Src = "好的我来补充一下技术细节" });
+        var longTitle = "话题一 / 话题二 / 话题三 / " + new string('长', 45);
+        var notes = new MeetingNotes
+        {
+            Summary = "说话人1和说话人2讨论了进展。",
+            Topics =
+            [
+                new NoteTopic
+                {
+                    Start = 0, Title = longTitle, Summary = "说话人1总结", Points = ["说话人2跟进"],
+                    Fishbone = new Fishbone
+                    {
+                        Question = "",
+                        Branches = [new FishboneBranch { Label = "说话人1负责", Detail = "说话人2协助", T = 5, Support = 1 }],
+                    },
+                },
+            ],
+        };
+        var s = new Session { Id = "s1", Title = "周会", Renamed = true, StartedAt = DateTimeOffset.Now, Lines = lines, Notes = notes, VoiceNames = new() { ["1"] = "张三", ["2"] = "李四" } };
+        var named = SpeakerLabels.Named(notes, SpeakerLabels.Names(s));
+        Equal("张三负责", named.Topics[0].Fishbone!.Branches[0].Label, "fishbone branch label named");
+        Equal("李四协助", named.Topics[0].Fishbone!.Branches[0].Detail, "fishbone branch detail named");
+        var md = SessionStore.Markdown(s);
+        Check(md.Contains("张三和李四讨论了进展。"), "export replaces speaker names in notes");
+        Check(md.Contains($"### 00:00 {NotesEngine.ShortenedTitle(longTitle)}"), "export shortens runaway topic title");
+        Check(md.Contains($"**{Strings.L("Why")}**") && !md.Contains("****"), "export falls back empty fishbone question");
+    }
+
+    public static void LiveFixesReconcileNarrowsOrDropsAfterRefinement()
+    {
+        var (fx, store, id) = FixSetup("我们用莫拉框架来做");
+        store.SetFixes(id, "l0", [new LineFix("用莫拉框架", "用Morpho框架"), new LineFix("旧词", "新词")]);
+        var updated = store.Get(id)!.Lines[0].Copy();
+        updated.Src = "我们改用莫拉方案";
+        store.Replace(id, updated);
+        fx.Reconcile(id, "l0");
+        var fixes = store.Get(id)!.Lines[0].Fixes!;
+        Equal(1, fixes.Count, "resolved fix dropped, context fix narrowed");
+        Equal("莫拉", fixes[0].From, "narrowed to core from");
+        Equal("Morpho", fixes[0].To, "narrowed to core to");
     }
 
     // MARK: Trilingual (en / fa / fr), RTL, Google Gemini, Offline Whisper & Piper TTS
@@ -3908,6 +4210,9 @@ static class Tests
         Equal("", offlineLing.CurrentKey(), "Offline needs no key");
         Check(offlineLing.HasKey, "Offline HasKey is true without API key");
         Check(!offlineLing.Config.HasVoices, "Offline uses local Kokoro/Piper/Windows voice");
+        var offlineHearIds = AIProvider.Offline.HearModels.Select(m => m.Id).ToHashSet();
+        Check(offlineHearIds.Contains("tinyasr-en-fa") && offlineHearIds.Contains("tinyasr-fa"),
+            "Offline HearModels includes TinyASR EN-FA and Persian models");
     }
 
     sealed class FakePiperVoice : IOfflineVoiceCatalog

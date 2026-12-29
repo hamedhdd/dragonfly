@@ -86,6 +86,8 @@ struct AIProvider: Identifiable, Equatable {
             Model(id: "whisper-small", note: L("Balanced")),
             Model(id: "whisper-base", note: L("Fastest")),
             Model(id: "whisper-medium", note: L("More accurate")),
+            Model(id: "tinyasr-en-fa", note: L("TinyASR Persian + English (fast, 36 MB)")),
+            Model(id: "tinyasr-fa", note: L("TinyASR Persian (fast, 34 MB)")),
         ],
         voiceModels: [], voices: [], spacing: 0.05)
 

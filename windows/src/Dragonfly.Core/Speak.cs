@@ -275,16 +275,25 @@ public sealed class SpeakEngine
         if (id.StartsWith(VoiceCatalog.CloudPrefix, StringComparison.Ordinal) && ai.Speaks)
         {
             int chunks = 0;
-            try
+            var voice = id[VoiceCatalog.CloudPrefix.Length..];
+            // Retry once on transient or empty-audio responses before falling back, except on
+            // auth, quota, network-block, or timeout errors that won't resolve in a second.
+            for (int attempt = 1; attempt <= 2 && chunks == 0; attempt++)
             {
-                var voice = id[VoiceCatalog.CloudPrefix.Length..];
-                await foreach (var pcm in ai.Speech(text, voice))
+                try
                 {
-                    if (chunks++ == 0) sink.Begin(24000);
-                    sink.Write(pcm);
+                    await foreach (var pcm in ai.Speech(text, voice))
+                    {
+                        if (chunks++ == 0) sink.Begin(24000);
+                        sink.Write(pcm);
+                    }
+                }
+                catch (AIException e)
+                {
+                    Log.Debug($"speak: {config.Provider.Id} voice failed {e.Message} (try {attempt})");
+                    if (chunks > 0 || e.Failure is AIException.Kind.InvalidKey or AIException.Kind.NoKey or AIException.Kind.RateLimited or AIException.Kind.Timeout or AIException.Kind.RegionBlocked or AIException.Kind.ApiDisabled) break;
                 }
             }
-            catch (AIException e) { Log.Debug($"speak: {config.Provider.Id} voice failed {e.Message}"); }
             ai.VoiceSpoke(chunks > 0);
             if (chunks > 0) { await sink.End(); LastVoice = "cloud"; return true; }
         }

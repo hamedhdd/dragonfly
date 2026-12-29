@@ -544,6 +544,14 @@ class Segmenting(Base):
 
 
 class Notes(Base):
+    def test_failed_live_updates_wait_longer_each_time(self):
+        self.assertEqual([notesmod.retry_after(n) for n in range(1, 6)], [45, 90, 180, 360, 360])
+
+    def test_live_update_sends_at_most_one_batch_of_new_lines(self):
+        self.assertEqual(notesmod.live_end(0, 720), 60)
+        self.assertEqual(notesmod.live_end(700, 720), 720)
+        self.assertEqual(notesmod.live_end(900, 720), 720)
+
     def test_terms_keep_their_place(self):
         terms = lambda names: [NoteTerm(n) for n in names.split(",")]
         self.assertEqual([t.name for t in NoteTerm.keeping_order(terms("A,B,C"), terms("C,D,A,B"))], ["A", "B", "C", "D"])
@@ -870,6 +878,78 @@ class Notes(Base):
             rule = rule.split("in total. ", 1)[-1] if rule.startswith("- Topics in time order") else rule
             probe = rule.replace('"', '\\"')[:60]
             self.assertIn(probe, kt, rule)
+
+    def test_out_of_order_tail_timestamp_does_not_collapse_settled_topics(self):
+        starts = [74, 300, 700, 1200, 1800, 2400, 3000, 3500, 4000, 4400, 4700, 4900]
+        old = [self._topic(x, "议题%d" % i) for i, x in enumerate(starts)]
+        bogus = self._topic(107.5, "新议题行号错成L5", ["要点A", "要点B"], [107.5, 5050.0])
+        nxt = MeetingNotes(topics=notesmod.merge(old, 10, [old[10], old[11], bogus]))
+        notesmod.carry_times(MeetingNotes(topics=old), nxt)
+        self.assertEqual(notesmod.LIVE_MAX_TOPICS, len(nxt.topics))
+        self.assertTrue(all(a.start <= b.start for a, b in zip(nxt.topics, nxt.topics[1:])))
+        self.assertGreaterEqual(nxt.topics[-1].start, 4900)
+        self.assertEqual([None, 5050.0], nxt.topics[-1].pointTimes)
+        self.assertEqual("议题0 / 议题1", nxt.topics[0].title)
+
+    def test_repeated_joins_cap_title_and_summary_length(self):
+        acc = NoteTopic(start=0.0, title="组网目标与自我介绍",
+                        summary="对方说明组网目标与自我介绍要求，华林和秦真先后按格式介绍自己。", points=["p1"])
+        for i in range(1, 31):
+            other = NoteTopic(start=float(i * 120), title="与会嘉宾第%d轮行业经验与AI转型讨论" % i,
+                              summary="第%d位嘉宾围绕团队管理、客户需求与AI工作流分享了具体实践经验。" % i,
+                              points=["p%d" % (i + 1)])
+            acc = notesmod.joined(acc, other)
+        self.assertLessEqual(len(acc.title), notesmod.TOPIC_TITLE_LIMIT + 1)
+        self.assertFalse(acc.title.endswith("……"))
+        self.assertLessEqual(len(acc.summary), notesmod.TOPIC_SUMMARY_LIMIT + 1)
+        self.assertLessEqual(len(acc.points), 4)
+
+    def test_carry_times_preserves_conclusion_todo_and_fishbone_support(self):
+        old = MeetingNotes(
+            conclusions=[NoteItem(text="自动化剪辑宣传不可信", owner=None, support=2, t=7041.0)],
+            todos=[NoteItem(text="发商业文明书单", owner="对方", support=1, t=5797.0)],
+            topics=[NoteTopic(start=7195.0, title="人才培养", summary="s", points=[],
+                              fishbone=Fishbone(question="如何投资于人",
+                                                branches=[FishboneBranch(label="经费", detail="科研与临床", t=7214.0, support=2)]))])
+        nxt = MeetingNotes(
+            conclusions=[NoteItem(text="自动化剪辑宣传不可信", owner=None, support=0, t=None)],
+            todos=[NoteItem(text="发商业文明书单", owner="对方", support=0, t=None)],
+            topics=[NoteTopic(start=7195.0, title="人才培养", summary="s", points=[],
+                              fishbone=Fishbone(question="如何投资于人",
+                                                branches=[FishboneBranch(label="经费", detail="科研与临床", t=None, support=0)]))])
+        notesmod.carry_times(old, nxt)
+        self.assertEqual((7041.0, 2), (nxt.conclusions[0].t, nxt.conclusions[0].support))
+        self.assertEqual((5797.0, 1), (nxt.todos[0].t, nxt.todos[0].support))
+        self.assertEqual((7214.0, 2), (nxt.topics[0].fishbone.branches[0].t, nxt.topics[0].fishbone.branches[0].support))
+
+    def test_fishbone_caps_branches_and_handles_empty_question_and_speakers_in_export(self):
+        strings.load("en", [os.path.join(REPO, "Resources")])
+        raw = (
+            '{"summary":"s","topics":['
+            '{"title":"A","points":["p"],"fishbone":{"question":"","branches":[{"label":"b1","detail":"d1"},{"label":"b2","detail":"d2"}]}},'
+            '{"title":"B","points":["p"],"fishbone":{"question":"为何忙不过来","branches":['
+            '{"label":"1","detail":"d","evidence":["L1"]},{"label":"2","detail":"d","evidence":["L1"]},'
+            '{"label":"3","detail":"d","evidence":["L1"]},{"label":"4","detail":"d","evidence":["L1"]},'
+            '{"label":"5","detail":"d","evidence":["L1"]},{"label":"6","detail":"d","evidence":["L1"]}]}}]}'
+        )
+        parsed = notesmod.parse(raw, [10.0, 20.0], 0.0)
+        self.assertIsNone(parsed.topics[0].fishbone)
+        self.assertEqual(5, len(parsed.topics[1].fishbone.branches))
+        long_title = " / ".join("议题%d很长很长的标题" % i for i in range(10))
+        legacy = MeetingNotes(
+            summary="说话人1 总结",
+            topics=[NoteTopic(start=60.0, title=long_title, summary="", points=[],
+                              fishbone=Fishbone(question="", branches=[FishboneBranch(label="原因", detail="说话人1 不反馈", t=60.0, support=1)]))])
+        md = session_store.notes_markdown(legacy)
+        self.assertNotIn("****", md)
+        self.assertIn("**Why**", md)
+        self.assertIn(notesmod.shortened_title(long_title), md)
+        s = Session(id="s1", title="Meeting", startedAt=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    lines=[them(i, 0) for i in range(5)] + [them(10 + i, 1) for i in range(5)],
+                    notes=legacy, voiceNames={"0": "李主任"})
+        full_md = session_store.markdown(s, voices=False)
+        self.assertIn("李主任 总结", full_md)
+        self.assertIn("李主任 不反馈", full_md)
 
 
 class Strings(Base):
@@ -1596,6 +1676,46 @@ class Speakers(Base):
         self.assertEqual(2, len(heard))
         lines, _ = self._halves([1, 1])
         self.assertEqual([(1, "so we will ship on Friday then.")], lines, "the same voice: one sentence")
+
+    def test_clusterer_thresholds_and_centroid_adaptation(self):
+        c = speakers.VoiceClusterer()
+        self.assertEqual((0.56, 0.52, 1.5, 0.64), (c.JOIN, c.START_NEW, c.ADAPT_SECONDS, c.ADAPT_SIMILARITY))
+        a = [1.0, 0.0, 0.0, 0.0]
+        self.assertEqual(0, c.label(a, 3.0))
+        borderline = [0.60, 0.80, 0.0, 0.0]
+        self.assertEqual(0, c.label(borderline, 3.0))
+        self.assertEqual(a, c.sums[0], "below adaptSimilarity does not shift centroid")
+        strong = [0.80, 0.60, 0.0, 0.0]
+        self.assertEqual(0, c.label(strong, 1.0))
+        self.assertEqual(a, c.sums[0], "short segment does not shift centroid")
+        self.assertEqual(0, c.label(strong, 2.0))
+        self.assertNotEqual(a, c.sums[0], "long high-similarity segment adapts centroid")
+
+    def test_self_greeting_is_rejected_while_real_introduction_passes(self):
+        ls = [them(i, 17, "大家好肖老师好我是左屏大家叫我左老师" if i == 0 else "我们都在带队转型也很焦虑", t=float(i)) for i in range(5)]
+        ls += [them(10 + i, 0, "欢迎大家来到今天下午的交流活动", t=float(10 + i)) for i in range(5)]
+        s = Session(id="s", title="t", startedAt=datetime(2026, 1, 1, tzinfo=timezone.utc), lines=ls)
+        found, refuted = speakers.read('{"speakers":[{"speaker":1,"name":"肖老师","evidence":"L1"}]}', s)
+        self.assertEqual({}, found)
+        self.assertEqual({17: "肖老师"}, refuted)
+        found, _ = speakers.read('{"speakers":[{"speaker":1,"name":"左老师","evidence":"L1"}]}', s)
+        self.assertEqual("左老师", found[17].name)
+
+    def test_long_meeting_sample_keeps_opening_introductions_and_fishbone_swaps_names(self):
+        all_lines = [them(i, i % 2) for i in range(600)]
+        sampled = speakers.sample(all_lines)
+        self.assertEqual(400, len(sampled))
+        self.assertEqual(("h0-0", "h119-119"), (sampled[0].id, sampled[119].id))
+        self.assertEqual(("h320-320", "h599-599"), (sampled[120].id, sampled[-1].id))
+        notes = MeetingNotes(
+            summary="说话人14提出人才培养",
+            topics=[NoteTopic(start=0.0, title="说话人14谈卡点", summary="说话人 14 的问题", points=["说话人14"],
+                              fishbone=Fishbone(question="说话人14为何卡住",
+                                                branches=[FishboneBranch(label="说话人14", detail="说话人 14 寻求方案", t=0.0, support=1)]))])
+        named = speakers.named(notes, {14: "李主任"})
+        self.assertEqual("李主任为何卡住", named.topics[0].fishbone.question)
+        self.assertEqual("李主任", named.topics[0].fishbone.branches[0].label)
+        self.assertEqual("李主任 寻求方案", named.topics[0].fishbone.branches[0].detail)
 
 
 if __name__ == "__main__":

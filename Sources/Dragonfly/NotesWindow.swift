@@ -611,7 +611,10 @@ struct NotesWindowView: View {
                     Text(endedText).font(.system(size: 13, weight: .semibold)).lineLimit(2)
                 }
                 HStack(spacing: 8) {
-                    if let id = session?.id, let other = otherNotesLanguage(id) {
+                    if let id = session?.id, !engine.notes.isEmpty, !engine.notes.final, model.ai.hasKey {
+                        SoftButton(L("Write Full Notes")) { engine.generate(for: id) }
+                            .disabled(engine.state == .updating)
+                    } else if let id = session?.id, let other = otherNotesLanguage(id) {
                         // A Latin name gets spaces in Chinese ( English ), a Chinese one
                         // doesn't ( ). Both keys translate alike.
                         let name = targetName(other.code)
@@ -646,6 +649,7 @@ struct NotesWindowView: View {
         guard session != nil else { return L("Not recording") }
         if engine.state == .updating { return L("Meeting ended; writing the full notes…") }
         if engine.state == .noKey || engine.notes.isEmpty { return L("Meeting ended; transcript saved") }
+        if !engine.notes.final { return L("Meeting ended; draft notes saved") }
         return L("Meeting ended; full notes ready · ") + targetName(model.notesLanguageCode(session?.id ?? ""))
     }
 

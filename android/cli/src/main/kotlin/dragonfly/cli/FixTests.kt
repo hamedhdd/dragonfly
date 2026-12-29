@@ -49,6 +49,7 @@ object FixTests {
         "fixesRevertStaysRevertedThroughTheRecheck" to ::revertStaysRevertedThroughTheRecheck,
         "fixesRideOnTheSentenceTranslation" to ::fixesRideOnTheSentenceTranslation,
         "aLineHearModelTranslatedIsFixedByOneMoreRequest" to ::aLineHearModelTranslatedIsFixed,
+        "reconcileNarrowsToCoreAndDropsResolvedFixes" to ::reconcileNarrowsToCoreAndDropsResolvedFixes,
     )
 
     /// The Mac's own transform for each character (generated with CFStringTransform, as
@@ -575,5 +576,20 @@ object FixTests {
                 }
             } finally { AIClient.spacing = old }
         }
+    }
+
+    fun reconcileNarrowsToCoreAndDropsResolvedFixes() {
+        val t = setup("这个莫拉的协议和质压率")
+        t.store.setFixes(t.id, "l0", listOf(
+            LineFix("这个莫拉的", "这个Morpho的"),
+            LineFix("质压率", "质押率"),
+            LineFix("旧词", "新词", off = true),
+        ))
+        val updated = t.line("l0").copy().apply { src = "那个莫拉协议和质押率" }
+        t.store.replace(t.id, updated)
+        t.fx.reconcile("l0", t.id)
+        val after = t.line("l0")
+        equal(listOf(LineFix("莫拉", "Morpho")), after.fixes, "context fix narrowed to core; resolved and absent-off fixes dropped")
+        equal("那个Morpho协议和质押率", after.shown, "narrowed fix still applies")
     }
 }

@@ -464,3 +464,11 @@
 "valid for 1 year" = "valable 1 an";
 "“%@” already belongs to %@" = "« %@ » appartient déjà à %@";
 "‹ Use AI instead" = "‹ Utiliser AI";
+"Meeting ended; draft notes saved" = "Réunion terminée ; notes brouillon enregistrées";
+"Write Full Notes" = "Rédiger les notes complètes";
+"Rewrite Notes" = "Réécrire les notes";
+"Copy Record ID" = "Copier l’ID de l’enregistrement";
+"Writing full notes…" = "Rédaction des notes complètes…";
+"Draft notes · full notes not yet written" = "Notes brouillon · version complète pas encore rédigée";
+"Add Key" = "Ajouter une clé";
+"Why" = "Pourquoi";

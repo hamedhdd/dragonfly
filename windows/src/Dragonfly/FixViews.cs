@@ -93,7 +93,7 @@ static class FixViews
     public static FrameworkElement FixedWords(TranscriptLine l, Action<LineFix> revert, Action? edit = null)
     {
         var wrap = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        foreach (var f in (l.Fixes ?? []).Where(f => f.Applied))
+        foreach (var f in (l.Fixes ?? []).Where(f => f.Applied && Correction.Apply([f], l.Src).Marks.Count > 0))
         {
             var c = Correction.Label(f);
             var words = new TextBlock { FontFamily = Palette.Font, FontSize = 11, Foreground = Palette.Ink, VerticalAlignment = VerticalAlignment.Center };
@@ -170,7 +170,7 @@ static class FixViews
     public static FrameworkElement? Banner(Session s, LiveFixes fixes, Action<string> show, Action<TranscriptLine, string> edit)
     {
         var waiting = fixes.Pending(s.Id);
-        var fixedCount = s.Lines.Sum(l => (l.Fixes ?? []).Count(f => f.Applied));
+        var fixedCount = s.Lines.Sum(l => Correction.Apply(l.Fixes ?? [], l.Src).Marks.Count);
         if (waiting.Count == 0)
             return fixedCount > 0 ? Ui.Text(LF("Misheard words fixed: %lld", fixedCount), 12, Palette.Tertiary) : null;
         var (line, fix) = waiting[0];

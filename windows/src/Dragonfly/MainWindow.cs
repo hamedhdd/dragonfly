@@ -260,6 +260,7 @@ sealed class MainWindow : Window
             ToolTip = Records.Meta(s, app),
         };
         b.Template = RowTemplate();
+        b.ContextMenu = RecordMenu(s, live);
         b.Click += (_, _) =>
         {
             selected = s.Id; tab = "notes";
@@ -473,7 +474,7 @@ sealed class MainWindow : Window
 
     /// What the open page shows; a store change that leaves it the same doesn't redraw it.
     string? PageKey() => selected is not null && app.Store.Get(selected) is { } cur
-        ? $"{selected}|{tab}|{SessionStore.DisplayTitle(cur)}|{cur.Lines.Count}|{cur.Notes?.Covered}|{cur.Notes?.Final}|{app.Listen.Listening}|{app.Notes.GeneratingId == selected}|{cur.HasAudio}|{Recording.Playable(cur)}|{app.Settings.RecordAudio}|{FixKey(cur)}|{cur.Lines.Sum(l => l.Dst?.Length ?? 0)}|{FolderExportUi.Key(app, selected)}|{search.Text.Trim()}|{matchIndex}"
+        ? $"{selected}|{tab}|{SessionStore.DisplayTitle(cur)}|{cur.Lines.Count}|{cur.Notes?.Covered}|{cur.Notes?.Final}|{app.Listen.Listening}|{app.Notes.GeneratingId == selected}|{app.Notes.Settling(selected)}|{app.AI.HasKey}|{cur.HasAudio}|{Recording.Playable(cur)}|{app.Settings.RecordAudio}|{FixKey(cur)}|{cur.Lines.Sum(l => l.Dst?.Length ?? 0)}|{FolderExportUi.Key(app, selected)}|{search.Text.Trim()}|{matchIndex}"
         : null;
 
     void ShowDetail()
@@ -638,14 +639,38 @@ sealed class MainWindow : Window
         Button? more = null;
         more = Ui.Button("···", () =>
         {
-            var menu = new ContextMenu { PlacementTarget = more, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, FontFamily = Palette.Font };
-            var r = new MenuItem { Header = L("Rename") }; r.Click += (_, _) => Rename(s); menu.Items.Add(r);
-            var d = new MenuItem { Header = L("Delete"), IsEnabled = !live, Foreground = Palette.Danger }; d.Click += (_, _) => Delete(s); menu.Items.Add(d);
+            var menu = RecordMenu(s, live);
+            menu.PlacementTarget = more;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;
         }, Ui.Kind.Standard, height: 32);
         more.MinWidth = 0; more.Width = 36; more.Padding = new Thickness(0);
         tools.Children.Add(Spaced(more, 8));
         return tools;
+    }
+
+    ContextMenu RecordMenu(Session s, bool live)
+    {
+        var menu = new ContextMenu { FontFamily = Palette.Font };
+        var r = new MenuItem { Header = L("Rename") }; r.Click += (_, _) => Rename(s); menu.Items.Add(r);
+        if (s.Lines.Count > 0 && !live && app.AI.HasKey)
+        {
+            var g = new MenuItem
+            {
+                Header = s.Notes is { IsEmpty: false } ? L("Rewrite Notes") : L("Generate Notes"),
+                IsEnabled = app.Notes.GeneratingId != s.Id,
+            };
+            g.Click += (_, _) => _ = app.Notes.Generate(s.Id);
+            menu.Items.Add(g);
+        }
+        if (Paths.Dev || app.Settings.Diagnostics)
+        {
+            var id = new MenuItem { Header = L("Copy Record ID") };
+            id.Click += (_, _) => { try { Clipboard.SetText(s.Id); } catch (Exception e) { Log.Debug($"copy: failed {e.GetType().Name}"); } };
+            menu.Items.Add(id);
+        }
+        var d = new MenuItem { Header = L("Delete"), IsEnabled = !live, Foreground = Palette.Danger }; d.Click += (_, _) => Delete(s); menu.Items.Add(d);
+        return menu;
     }
 
     static Button Small(Button b) { b.MinWidth = 0; b.Padding = new Thickness(12, 0, 12, 0); return b; }
@@ -656,9 +681,25 @@ sealed class MainWindow : Window
 
     FrameworkElement Notes(Session s, bool live)
     {
-        if (s.Notes is not { IsEmpty: false } n)
+        if (s.Notes is not { IsEmpty: false } rawNotes)
             return Empty(app.Notes.GeneratingId == s.Id ? L("Writing notes…") : live ? L("Notes are written during the meeting") : L("No notes for this meeting yet"), "");
+        var n = SpeakerLabels.Named(rawNotes, SpeakerLabels.Names(s));
         var article = new StackPanel();
+        var generating = app.Notes.GeneratingId == s.Id || app.Notes.Settling(s.Id);
+        if (!live && generating)
+        {
+            var bar = Ui.StatusLine(Ui.Tone.Waiting, L("Writing full notes…"));
+            bar.Margin = new Thickness(0, 0, 0, 20);
+            article.Children.Add(bar);
+        }
+        else if (!live && !n.Final)
+        {
+            var bar = Ui.StatusLine(Ui.Tone.Info, L("Draft notes · full notes not yet written"),
+                app.AI.HasKey ? (L("Write Full Notes"), () => _ = app.Notes.Generate(s.Id))
+                              : (L("Add Key"), app.ShowAISettings));
+            bar.Margin = new Thickness(0, 0, 0, 20);
+            article.Children.Add(bar);
+        }
         void Jump(double t) { tab = "transcript"; jumpTo = t; ShowDetail(); }
 
         // The conclusions first, in one quiet grey block; to-dos with an open circle.
@@ -713,7 +754,9 @@ sealed class MainWindow : Window
                 var at = Ui.LinkText(Languages.Clock(start), () => Jump(start), 13);
                 at.VerticalAlignment = VerticalAlignment.Top; at.Margin = new Thickness(16, 2, 0, 0);
                 var text = new StackPanel();
-                var head = Ui.Row(8, Ui.Text(t.Title, 17, Palette.Ink, FontWeights.Bold));
+                var topicTitle = Ui.Text(NotesEngine.ShortenedTitle(t.Title), 17, Palette.Ink, FontWeights.Bold);
+                if (t.Title.Length > NotesEngine.TopicTitleLimit) topicTitle.ToolTip = t.Title;
+                var head = Ui.Row(8, topicTitle);
                 if (live && i == n.Topics.Count - 1) head.Children.Add(Spaced(Ui.Badge(L("Now")), 8));
                 text.Children.Add(head);
                 if (t.Summary.Length > 0) text.Children.Add(Gap(Ui.Text(t.Summary, 14, Palette.Body), 8));

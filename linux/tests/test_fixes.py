@@ -443,6 +443,24 @@ class Live(Base):
         self.assertEqual(fx.toast_text(), "Reverted to \u8d28\u538b for this meeting")
         self.assertTrue(fx.can_undo)
 
+    def test_reconcile_narrows_core_and_drops_resolved_fixes(self):
+        fx, store, sid = self.setup(["这个是我目钱的卡店", "我毕业于光环管理学院"])
+        fx.received("这个是我目钱的卡店", [Edit("钱的卡店", "钱的卡点", 0.9)])
+        fx.received("我毕业于光环管理学院", [Edit("光环管理学院", "光华管理学院", 0.9)])
+        self.assertEqual(store.line(sid, "l0").shown, "这个是我目钱的卡点")
+        self.assertEqual(store.line(sid, "l1").shown, "我毕业于光华管理学院")
+        l0 = store.line(sid, "l0")
+        l0.src = "这个是我目前的卡店"
+        store.replace(sid, l0)
+        l1 = store.line(sid, "l1")
+        l1.src = "我毕业于光华管理学院"
+        store.replace(sid, l1)
+        fx.reconcile("l0", sid)
+        fx.reconcile("l1", sid)
+        self.assertEqual(store.line(sid, "l0").shown, "这个是我目前的卡点")
+        self.assertEqual(store.line(sid, "l0").fixes, [LineFix("卡店", "卡点")])
+        self.assertIsNone(store.line(sid, "l1").fixes)
+
 
 class Request(Base):
     """The translation request with fixes: the Mac's prompt word for word, no JSON mode, and a reply

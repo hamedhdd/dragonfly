@@ -211,11 +211,11 @@ object NotesViews {
         // An initial only for someone known (You, a numbered or named voice); Them has no face.
         val head = ui.text("$who · ${Languages.clock(line.t)}", 12f, Palette.secondary, lines = 1)
         card.addView(if (line.speaker == "me" || numbers[line.id] != null) ui.row(8, avatar(ui, line, numbers, who), head) else head)
-        val translated = !line.dst.isNullOrEmpty() && line.dst != line.shown
+        val translated = !line.dst.isNullOrEmpty() && line.dst != line.shown && line.dst != line.src
         if (translated) card.addView(ui.text(FixViews.text(ui, line), Ui.Type.ORIGINAL, Palette.secondary).apply { leading(1.45f) })
         card.addView(ui.text(line.dst?.takeIf { translated } ?: FixViews.text(ui, line), Ui.Type.TRANSLATION, Palette.ink).apply { leading(1.5f) })
         // The line being said shows its fixed words open (the Mac's notes window does too): nothing to hover with.
-        if (onRevert != null) FixViews.fixedWords(ui, line.id, line.fixes ?: emptyList(), onRevert)?.let { card.addView(it, ui.lp(top = 4)) }
+        if (onRevert != null) FixViews.fixedWords(ui, line.id, line.src, line.fixes ?: emptyList(), onRevert)?.let { card.addView(it, ui.lp(top = 4)) }
         if (newest) card.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         return card
     }
@@ -259,7 +259,7 @@ object NotesViews {
         }
         for (l in lines.dropLast(1).takeLast(earlier)) {
             val texts = ui.stack(2, ui.text(said(l), 13f, Palette.secondary))
-            if (!l.dst.isNullOrEmpty() && l.dst != l.shown) texts.addView(ui.text(l.dst!!, 16f, Palette.ink), ui.lp(top = 2))
+            if (!l.dst.isNullOrEmpty() && l.dst != l.shown && l.dst != l.src) texts.addView(ui.text(l.dst!!, 16f, Palette.ink), ui.lp(top = 2))
             box.addView(LinearLayout(ui.context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(ui.text(Languages.clock(l.t), 12f, Palette.secondary, bold = true), LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(1); rightMargin = ui.dp(10) })
@@ -279,10 +279,10 @@ object NotesViews {
         card.background = ui.rounded(bg, 20)
         card.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16))
         card.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        val translated = !line.dst.isNullOrEmpty() && line.dst != line.shown
+        val translated = !line.dst.isNullOrEmpty() && line.dst != line.shown && line.dst != line.src
         if (!translated && line.speaker == "me") card.addView(ui.text(L("You · interpreted"), 14f, Palette.secondary))
         if (translated) card.addView(ui.text(if (line.speaker == "me") said(line) else FixViews.text(ui, line), 14f, Palette.secondary, lines = if (lines > 0) lines - 1 else 0))
-        card.addView(ui.text(line.dst ?: FixViews.text(ui, line), big, Palette.ink, bold = true, lines = lines).apply { leading(1.25f) }, ui.lp(top = if (translated || line.speaker == "me") 8 else 0))
+        card.addView(ui.text(line.dst?.takeIf { translated } ?: FixViews.text(ui, line), big, Palette.ink, bold = true, lines = lines).apply { leading(1.25f) }, ui.lp(top = if (translated || line.speaker == "me") 8 else 0))
         if (dots && app.listen.listening) card.addView(LinearLayout(ui.context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -295,7 +295,8 @@ object NotesViews {
     /// The notes: name and freshness, summary, topics, conclusions, to-dos. `compact` (the
     /// floating window) keeps the current topic only.
     /// `heard`: this meeting's lines so far, for the listening placeholder.
-    fun notesBody(ui: Ui, notes: MeetingNotes, status: NotesEngine.State, listening: Boolean, compact: Boolean = false, heard: Int = 0): LinearLayout {
+    fun notesBody(ui: Ui, notes: MeetingNotes, status: NotesEngine.State, listening: Boolean, compact: Boolean = false, heard: Int = 0,
+                  onJump: ((Double) -> Unit)? = null): LinearLayout {
         val body = ui.stack(0)
         notesTrouble(ui, notes, status, listening, actions = !compact)?.let { body.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) }) }
         // Listening and no request out yet (the first waits for a few lines or 20 s): the notes'
@@ -336,13 +337,24 @@ object NotesViews {
         val topics = if (compact) notes.topics.takeLast(1) else notes.topics
         topics.forEachIndexed { i, t ->
             body.addView(ui.row(10, ui.text(Languages.clock(t.start), 12f, Palette.link, bold = true).apply { fontFeatureSettings = "tnum" },
-                                ui.text(t.title, if (compact) 15f else Ui.Type.BODY, Palette.ink, bold = true).apply { layoutParams = ui.weight() }),
+                                ui.text(NotesEngine.shortenedTitle(t.title), if (compact) 15f else Ui.Type.BODY, Palette.ink, bold = true).apply { layoutParams = ui.weight() }),
                          ui.lp(top = if (compact && i == 0) 0 else 20))
             for (p in if (compact) t.points.takeLast(3) else t.points) body.addView(bullet(ui, p, if (compact) 14f else Ui.Type.BODY), ui.lp(top = 6))
         }
         if (!compact && notes.conclusions.isNotEmpty()) {
             body.addView(ui.notesLabel(L("Conclusions")), ui.lp(top = 22))
-            for (c in notes.conclusions) body.addView(bullet(ui, c.text, Ui.Type.BODY), ui.lp(top = 6))
+            for (c in notes.conclusions) {
+                val row = bullet(ui, c.text, Ui.Type.BODY)
+                val ct = c.t
+                if (ct != null && onJump != null) {
+                    row.addView(ui.text(Languages.clock(ct), 12f, Palette.link, bold = true, lines = 1).apply {
+                        fontFeatureSettings = "tnum"
+                        setPadding(ui.dp(8), ui.dp(2), ui.dp(4), ui.dp(2))
+                        ui.tappable(this, 8) { onJump(ct) }
+                    }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(4) })
+                }
+                body.addView(row, ui.lp(top = 6))
+            }
         }
         if (!compact && notes.todos.isNotEmpty()) {
             body.addView(ui.notesLabel(L("To-dos")), ui.lp(top = 22))

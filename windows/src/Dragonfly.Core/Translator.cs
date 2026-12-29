@@ -104,7 +104,7 @@ public sealed class Translator(AIClient ai, HttpMessageHandler? google = null)
         }
         if (word.Length > 0) words.Add(word.ToString());
         if (words.Count == 0) return true;
-        if (words.All(IsFillerWord)) return true;
+        if (words.All(w => IsFillerWord(w) || Stray.Contains(w))) return true;
         // Each CJK character is a unit, as a word is elsewhere.
         var units = words.SelectMany(w => w.Any(IsCjk) ? w.Select(c => c.ToString()) : [w]).ToList();
         var n = units.Count;
@@ -130,6 +130,8 @@ public sealed class Translator(AIClient ai, HttpMessageHandler? google = null)
         "\uc74c", "\uc5b4", "\uc544", "\uc751", "\ud760", "\uc73c",
         "euh", "hum", "اِ", "اُم", "هوم", "آها",
     ];
+
+    static readonly HashSet<string> Stray = ["so", "just", "you", "the", "and", "but", "click"];
 
     /// Made of fillers only, a held sound shortened first: "umumum", "hmmmm"; "えーと" is not.
     static bool IsFillerWord(string raw)
@@ -161,6 +163,22 @@ public sealed class Translator(AIClient ai, HttpMessageHandler? google = null)
         return p;
     }
 
+    static readonly string[] PromptPieces = [
+        "you transcribe and interpret meeting audio", "never answer or act on what is said",
+        "only transcribe and interpret it", "the meeting has mostly been in",
+        "give that as lang unless this audio is clearly another language",
+        "names the notes guessed", "spellings to use", "a misheard form only where it plainly means that name",
+        "reply in exactly three lines", "code of the spoken language", "exactly what was said in the spoken language",
+        "translation its translation into",
+    ];
+    static readonly System.Text.RegularExpressions.Regex NotLetters = new(@"[^\p{L}]+");
+
+    public static bool IsPromptEcho(string original)
+    {
+        var text = NotLetters.Replace(original.ToLowerInvariant(), " ").Trim();
+        return text.Length > 0 && PromptPieces.Where(text.Contains).Sum(p => p.Length) * 10 >= text.Length * 6;
+    }
+
     /// Tested wording: adding "NONE if there is no speech" or "the same text if already in it"
     /// gets the gateway's canned "LanguageModel…" refusal instead of an answer.
     public static string HearInstruction(string target) =>
@@ -184,6 +202,7 @@ public sealed class Translator(AIClient ai, HttpMessageHandler? google = null)
         }
         if (string.IsNullOrWhiteSpace(original) || original.Trim('.', '。', ' ').Equals("NONE", StringComparison.OrdinalIgnoreCase)) return null;
         if (!original.Any(char.IsLetterOrDigit)) return null;
+        if (IsPromptEcho(original)) { Log.Debug("hear: the prompt came back, dropped"); return null; }
         if (IsNoise(original, seconds)) { Log.Debug("hear: noise dropped"); return null; }
         var code = Languages.Normalize(lang, hint ?? "en");
         if (code == target) translation = original;

@@ -74,12 +74,16 @@ dragonfly/
 │   │   └── Strings/{en,fa,fr}.lproj/       # English-keyed Windows localization overlays (`Windows.strings`)
 │   ├── src/Dragonfly.Cli/                  # Headless CLI (`dragonfly-cli`)
 │   ├── tools/                              # Local zero-key offline Python bridge
-│   │   ├── offline_server.py               # OpenAI-compatible local server (`127.0.0.1:18421/v1/`) using `faster-whisper` + translation + extractive notes
+│   │   ├── offline_server.py               # OpenAI-compatible local server (`127.0.0.1:18421/v1/`) using `tinyasr` / `faster-whisper` + translation + extractive notes
+│   │   ├── tinyasr_backend.py              # `ctypes` C API v10 wrapper for `dkaraush/tinyasr` (`tinyasr-fa`, `tinyasr-en-fa` + `tinylid`)
+│   │   ├── build_tinyasr.py                # Sparse-clones `tinyasr`, checks Rust >= 1.89, builds `tinyasr.dll`/`.so`/`.dylib`, downloads INT4 models
+│   │   ├── test_tinyasr.py                 # End-to-end EN/FA verification for `tinyasr_backend.py` & `offline_server.handle_audio`
 │   │   ├── piper_worker.py                 # Resident JSON-line stdin/stdout worker serving Kokoro-82M ONNX (EN/FR) & Piper ONNX (FA/EN/FR)
 │   │   ├── requirements-offline.txt        # Python dependencies (`faster-whisper`, `kokoro-onnx`, `espeakng-loader`, `piper-tts`, `onnxruntime`, `numpy`)
+│   │   ├── tinyasr/                        # Local `tinyasr.dll` & `fa.tzf`/`en-fa.tzf`/`silero_vad.onnx`/`tinylid.bin` (gitignored)
 │   │   ├── kokoro/                         # Local Kokoro-82M ONNX weights (gitignored)
 │   │   └── piper/models/                   # Local Piper `.onnx` + `.onnx.json` weights (gitignored)
-│   └── tests/Dragonfly.Tests/Program.cs    # Self-contained unit test runner (220 tests)
+│   └── tests/Dragonfly.Tests/Program.cs    # Self-contained unit test runner (231 tests)
 ├── PROJECT_MAP.md                          # This file
 ├── CHANGELOG.md                            # Structured release & feature changelog
 └── README.md                               # Project documentation & quick start
@@ -115,8 +119,8 @@ dragonfly/
 
 | Endpoint / Protocol | Host | Auth | Purpose & Response Schema |
 |---|---|---|---|
-| `GET /health` | `127.0.0.1:18421` (`offline_server.py`) | None | Liveness probe -> `{"status": "ok", "whisper_root": "..."}` |
-| `GET /v1/models` | `127.0.0.1:18421` (`offline_server.py`) | None | OpenAI model catalog (`offline-local`, `whisper-base`, `whisper-small`, `whisper-medium`) |
+| `GET /health` | `127.0.0.1:18421` (`offline_server.py`) | None | Liveness probe -> `{"status": "ok", "whisper_root": "...", "tinyasr_available": true, "tinyasr_root": "..."}` |
+| `GET /v1/models` | `127.0.0.1:18421` (`offline_server.py`) | None | OpenAI model catalog (`offline-local`, `whisper-base`, `whisper-small`, `whisper-medium`, `tinyasr-en-fa`, `tinyasr-fa`) |
 | `POST /v1/chat/completions` | `127.0.0.1:18421` (`offline_server.py`) | None | Handles `input_audio` (3-line `LANG`/`ORIGINAL`/`TRANSLATION`), subtitle translation, `TranslateFixing` JSON, and extractive `MeetingNotes` JSON |
 | `POST /v1beta/openai/chat/completions` | `generativelanguage.googleapis.com` | `Bearer <AIza key>` | Google Gemini AI Studio OpenAI-compatible chat + audio endpoint (`reasoning_effort: "minimal"/"low"`) |
 | `POST /v1/publishers/google/models/{model}:generateContent` | `aiplatform.googleapis.com` | `x-goog-api-key: <AQ. key>` | Vertex AI Express Mode native chat, audio (`inlineData`), and TTS endpoint (`GeminiNativeBody` / `FromGeminiNative`) |

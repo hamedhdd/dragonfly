@@ -86,6 +86,20 @@ Place offline voice weights in:
 - **Kokoro-82M ONNX** (EN/FR): `windows/tools/kokoro/kokoro-v1.0.onnx` + `voices-v1.0.bin`
 - **Piper ONNX** (FA/EN/FR): `windows/tools/piper/models/*.onnx` + `*.onnx.json`
 
+### TinyASR Offline Persian & Bilingual EN-FA ASR (Optional)
+
+For fast, lightweight offline Persian (`tinyasr-fa`, ~34 MB) and bilingual Persian + English (`tinyasr-en-fa`, ~36 MB + `tinylid` language ID) speech recognition powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (Apache-2.0):
+
+```powershell
+# Requires Rust >= 1.89 (`rustup update stable`) and MSVC build tools on Windows
+python windows/tools/build_tinyasr.py
+
+# Verify English & Persian transcription end-to-end
+python windows/tools/test_tinyasr.py
+```
+
+Compiled libraries and downloaded model weights are stored in `windows/tools/tinyasr/` (gitignored). In Dragonfly, choose **Offline mode (local Whisper)** and select `tinyasr-en-fa` or `tinyasr-fa` as the Hear model. If TinyASR is not built, `offline_server.py` falls back gracefully to `faster-whisper`.
+
 ---
 
 ## Documentation

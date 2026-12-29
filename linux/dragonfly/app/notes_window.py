@@ -14,7 +14,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from ..core import notes as notesmod
 from ..core import problem
-from ..core import live_fixes, roommic, speakers, transcript_search
+from ..core import correction, live_fixes, roommic, speakers, transcript_search
 from ..core.strings import L, LF
 from ..core.support import Log, clock
 from . import ui, x11
@@ -473,7 +473,7 @@ class NotesWindow(Gtk.Window):
         nums = speakers.numbers(lines) if voices else {}
         names = speakers.names(session) if voices else {}
         pending = self.app.listen.listening and self.app.listen.pending > 0
-        topics = [(t.start, t.title) for t in self.app.notes.notes.topics]
+        topics = [(t.start, notesmod.shortened_title(t.title)) for t in self.app.notes.notes.topics]
         self._places = roommic.heard_both(lines)  # Computer & Room: each of their lines says where
         key = (self._places, len(lines), lines[-1].id if lines else None, (lines[-1].dst or "") if lines else "", tuple(terms), current,
                tuple(sorted(nums.items())), tuple(sorted(names.items())), pending, tuple(topics),
@@ -547,12 +547,13 @@ class NotesWindow(Gtk.Window):
             top.pack_start(ui.place_tag(l), False, False, 0)
         top.pack_start(ui.text(clock(l.t), 11, "tertiary", wrap=False, ellipsize=False), False, False, 0)
         row.pack_start(top, False, False, 0)
-        if l.dst and l.dst != l.shown:
+        distinct_dst = l.dst if (l.dst and l.dst != l.shown and l.dst != l.src) else None
+        if distinct_dst:
             row.pack_start(ui.fixed(l, 12, "secondary", terms, current), False, False, 0)
-            row.pack_start(ui.marked(l.dst, terms, 13, "ink", current, lang=l.dstLang), False, False, 0)
+            row.pack_start(ui.marked(distinct_dst, terms, 13, "ink", current, lang=l.dstLang), False, False, 0)
         else:
             row.pack_start(ui.fixed(l, 13, "ink", terms, current), False, False, 0)
-        applied = [(l.id, f) for f in l.fixes or [] if f.applied]
+        applied = [(l.id, f) for f in l.fixes or [] if f.applied and correction.apply([f], l.src)[1]]
         if not applied:
             return row
         # Fixing misheard words: pointing at the line shows what each fixed word was heard as, with
@@ -650,7 +651,8 @@ class NotesWindow(Gtk.Window):
         heard = listen.meeting_language(s.id) if s is not None else None
         notes = self.app.notes
         other = None
-        if not live and s is not None and s.lines and heard and heard != mine and notes.status != notesmod.UPDATING:
+        if not live and s is not None and s.lines and heard and heard != mine and notes.status != notesmod.UPDATING \
+                and (notes.notes.is_empty or notes.notes.final):
             other = ("mine", mine) if listen.notes_choice(s.id) == "source" else ("source", heard)
         open_ = live and getattr(self, "lang_open", False)
         key = (live, open_, s.id if s else None, heard, listen.notes_choice(s.id) if s else None, mine, other)
@@ -854,14 +856,15 @@ class NotesWindow(Gtk.Window):
                     n = nums[line.id]
                     box.pack_start(ui.text(speakers.label(n, speakers.names(session)), 11, "spk%d" % ((n - 1) % 4 + 1),
                                            bold=True, wrap=False), False, False, 0)
-            if line.dst and line.dst != line.shown:
+            distinct_dst = line.dst if (line.dst and line.dst != line.shown and line.dst != line.src) else None
+            if distinct_dst:
                 src = ui.fixed(line, 13 if self.subtitles else 12, "secondary")
                 if self.subtitles:
                     src.set_line_wrap(False)
                     src.set_ellipsize(Pango.EllipsizeMode.END)
                 box.pack_start(src, False, False, 0)
-            box.pack_start(ui.text(line.dst or line.shown, big, "ink", bold=True, width_chars=60 if self.subtitles else 30,
-                                   lang=line.dstLang if line.dst else line.srcLang), False, False, 0)
+            box.pack_start(ui.text(distinct_dst or line.shown, big, "ink", bold=True, width_chars=60 if self.subtitles else 30,
+                                   lang=line.dstLang if distinct_dst else line.srcLang), False, False, 0)
             if not self.subtitles and (listen.pending > 0 or kind == "busy"):
                 foot = ui.hbox(6)
                 foot.pack_start(ui.text("•••", 11, "accent", wrap=False, ellipsize=False), False, False, 0)
@@ -1034,6 +1037,12 @@ class NotesWindow(Gtk.Window):
                 body.pack_start(ui.helper(hint), False, False, 0)
             body.show_all()
             return
+        if not listening and generating:
+            body.pack_start(ui.pad(ui.status_line("waiting", L("Writing full notes…")), 0, 0, 10, 0), False, False, 0)
+        elif not listening and not n.final:
+            action = L("Write Full Notes") if self.app.ai.has_key and session is not None else None
+            on_action = (lambda sid=session.id: self.app.notes.generate(sid)) if action else None
+            body.pack_start(ui.pad(ui.status_line("info", L("Meeting ended; draft notes saved"), action, on_action), 0, 0, 10, 0), False, False, 0)
         if n.title:
             body.pack_start(ui.text(n.title, 15, "heading", bold=True, width_chars=30), False, False, 0)
         if n.summary:
@@ -1041,7 +1050,10 @@ class NotesWindow(Gtk.Window):
         for i, t in enumerate(n.topics):
             now = listening and i == len(n.topics) - 1
             row = ui.hbox(8, ui.chip(clock(t.start)))
-            row.pack_start(ui.text(t.title, 13, "ink", bold=True, width_chars=24), True, True, 0)
+            title_lbl = ui.text(notesmod.shortened_title(t.title), 13, "ink", bold=True, width_chars=24)
+            if len(t.title) > notesmod.TOPIC_TITLE_LIMIT:
+                title_lbl.set_tooltip_text(t.title)
+            row.pack_start(title_lbl, True, True, 0)
             if now:
                 badge = ui.panel(ui.pad(ui.text(L("Discussing"), 11, "", wrap=False, ellipsize=False), 1, 6), "badge")
                 badge.set_valign(Gtk.Align.CENTER)
@@ -1056,6 +1068,6 @@ class NotesWindow(Gtk.Window):
             body.pack_start(ui.gap(ui.text(title, 11, "tertiary", bold=True), 16), False, False, 0)
             for it in items:
                 body.pack_start(ui.gap(ui.text(("☐ " if title == L("To-dos") else "") + it, 13, "body", width_chars=30), 4), False, False, 0)
-        if engine.status == notesmod.UPDATING:
+        if engine.status == notesmod.UPDATING and listening:
             body.pack_start(ui.gap(ui.helper(L("Writing notes…")), 14), False, False, 0)
         body.show_all()

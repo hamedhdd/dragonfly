@@ -105,4 +105,19 @@ import Testing
         #expect(line(store, id, "l0").fixes!.count == 1)
         #expect(line(store, id, "l1").fixes == nil)
     }
+
+    @Test func reconcileNarrowsCoreAndDropsFixesResolvedByRefiner() {
+        let (fx, store, id) = setup(["这个是我目钱的卡店", "我毕业于光环管理学院"])
+        fx.received("这个是我目钱的卡店", [.init(from: "钱的卡店", to: "钱的卡点", confidence: 0.9)])
+        fx.received("我毕业于光环管理学院", [.init(from: "光环管理学院", to: "光华管理学院", confidence: 0.9)])
+        #expect(line(store, id, "l0").shown == "这个是我目钱的卡点")
+        #expect(line(store, id, "l1").shown == "我毕业于光华管理学院")
+        store.setSource(in: id, lineID: "l0", "这个是我目前的卡店")
+        store.setSource(in: id, lineID: "l1", "我毕业于光华管理学院")
+        fx.reconcile(lineID: "l0", in: id)
+        fx.reconcile(lineID: "l1", in: id)
+        #expect(line(store, id, "l0").shown == "这个是我目前的卡点")
+        #expect(line(store, id, "l0").fixes == [LineFix(from: "卡店", to: "卡点")])
+        #expect(line(store, id, "l1").fixes == nil)
+    }
 }

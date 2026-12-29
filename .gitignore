@@ -33,6 +33,8 @@ windows/tools/kokoro/*.onnx
 windows/tools/kokoro/*.bin
 windows/tools/piper/models/*.onnx
 windows/tools/piper/models/*.onnx.json
+windows/tools/tinyasr/
+windows/tools/.tinyasr-src/
 windows/tools/__pycache__/
 
 # Linux: build output, native library artifacts, Python bytecode

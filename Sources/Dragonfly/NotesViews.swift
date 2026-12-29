@@ -357,7 +357,7 @@ private struct DocumentNotesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if weak { Tag(L("Little evidence")) }
-            if let t = item.t, !weak { TimeLink(text: NotesEngine.clock(t), t: t, onJump: onJump) }
+            if let t = item.t { TimeLink(text: NotesEngine.clock(t), t: t, onJump: onJump) }
         }
         .padding(.vertical, 3)
     }
@@ -412,8 +412,9 @@ private struct DocumentTopicRow: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(String(format: "%02d", index + 1)).font(.system(size: 12, weight: .semibold).monospacedDigit())
                             .foregroundStyle(Palette.link).frame(width: 28, alignment: .leading)
-                        Text(topic.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Text(NotesEngine.shortenedTitle(topic.title)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.leading)
+                            .help(topic.title.count > NotesEngine.topicTitleLimit ? topic.title : "")
                         if current { Tag(L("Now"), live: true) }
                         if fresh.contains(topic.title) && !current { Tag(L("New"), live: true) }
                         Spacer(minLength: 8)
@@ -471,7 +472,8 @@ private struct TopicView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(topic.title).font(.system(size: 15, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                Text(NotesEngine.shortenedTitle(topic.title)).font(.system(size: 15, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                    .help(topic.title.count > NotesEngine.topicTitleLimit ? topic.title : "")
                 if current { Tag(L("Now"), live: true) }
                 if fresh.contains(topic.title) && !current { Tag(L("New"), live: true) }
                 Spacer(minLength: 8)
@@ -914,7 +916,7 @@ struct TranscriptListView<Partial: View>: View, Equatable {
         let dim = searching && !ls.contains(where: matches)
         let src = TranscriptParagraphs.joinFixed(ls)
         let dst = TranscriptParagraphs.join(ls.compactMap { $0.dst != $0.src && $0.dst != $0.shown ? $0.dst : nil })
-        let fixed = ls.flatMap { l in (l.fixes ?? []).filter(\.applied).map { (l.id, $0) } }
+        let fixed = ls.flatMap { l in (l.fixes ?? []).filter { $0.applied && !Correction.apply([$0], to: l.src).marks.isEmpty }.map { (l.id, $0) } }
         return HStack(alignment: .top, spacing: 12) {
             Text(NotesEngine.clock(l.t)).font(.system(size: 12, weight: isMatch ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(latest || isMatch ? Palette.accentInk : Palette.tertiary)
